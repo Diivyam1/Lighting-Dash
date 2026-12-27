@@ -31,6 +31,7 @@
     opts = opts || {};
     const flame = opts.flame || 0;
     const t = opts.time || 0;
+    const style = opts.style || 'coupe';
 
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
     ctx.beginPath();
@@ -102,22 +103,64 @@
     ctx.lineWidth = 5;
     ctx.stroke();
 
-    ctx.fillStyle = c.dark;
-    rr(ctx, 44, 70, 172, 9, 4); ctx.fill();
-    rr(ctx, 44, 62, 12, 20, 3); ctx.fill();
-    rr(ctx, 204, 62, 12, 20, 3); ctx.fill();
-    ctx.fillStyle = c.accent;
-    rr(ctx, 48, 72, 164, 3, 2); ctx.fill();
+    /* Rear wing / roof extras depend on the body style. */
+    if (style === 'super') {
+      ctx.fillStyle = c.dark;
+      rr(ctx, 30, 64, 200, 11, 5); ctx.fill();
+      rr(ctx, 26, 54, 14, 26, 4); ctx.fill();
+      rr(ctx, 220, 54, 14, 26, 4); ctx.fill();
+      ctx.fillStyle = c.accent;
+      rr(ctx, 36, 67, 188, 4, 2); ctx.fill();
+    } else if (style === 'muscle') {
+      ctx.fillStyle = c.dark;
+      rr(ctx, 54, 74, 152, 7, 3); ctx.fill();
+      ctx.fillStyle = c.accent;
+      rr(ctx, 112, 60, 12, 66, 4); ctx.fill();
+      rr(ctx, 136, 60, 12, 66, 4); ctx.fill();
+    } else if (style === 'rally') {
+      ctx.fillStyle = c.dark;
+      rr(ctx, 58, 72, 144, 7, 3); ctx.fill();
+      rr(ctx, 72, 38, 116, 10, 5); ctx.fill();
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = '#fff7ae';
+        ctx.beginPath();
+        ctx.arc(86 + i * 29, 38, 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = c.dark;
+      rr(ctx, 44, 70, 172, 9, 4); ctx.fill();
+      rr(ctx, 44, 62, 12, 20, 3); ctx.fill();
+      rr(ctx, 204, 62, 12, 20, 3); ctx.fill();
+      ctx.fillStyle = c.accent;
+      rr(ctx, 48, 72, 164, 3, 2); ctx.fill();
+    }
 
     ctx.save();
     ctx.shadowColor = '#ff2440';
     ctx.shadowBlur = 14;
     ctx.fillStyle = '#ff2e4d';
-    rr(ctx, 42, 108, 62, 11, 5); ctx.fill();
-    rr(ctx, 156, 108, 62, 11, 5); ctx.fill();
+    if (style === 'muscle') {
+      for (const lx of [62, 92, 168, 198]) {
+        ctx.beginPath();
+        ctx.arc(lx, 115, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (style === 'rally') {
+      rr(ctx, 46, 108, 44, 12, 6); ctx.fill();
+      rr(ctx, 170, 108, 44, 12, 6); ctx.fill();
+    } else if (style === 'super') {
+      rr(ctx, 40, 106, 74, 8, 4); ctx.fill();
+      rr(ctx, 146, 106, 74, 8, 4); ctx.fill();
+    } else {
+      rr(ctx, 42, 108, 62, 11, 5); ctx.fill();
+      rr(ctx, 156, 108, 62, 11, 5); ctx.fill();
+    }
     ctx.restore();
     ctx.fillStyle = c.accent;
-    rr(ctx, 106, 111, 48, 5, 2); ctx.fill();
+    if (style !== 'muscle') {
+      rr(ctx, 106, 111, 48, 5, 2); ctx.fill();
+    }
 
     ctx.fillStyle = '#0f172a';
     rr(ctx, 108, 128, 44, 16, 3); ctx.fill();
@@ -137,6 +180,12 @@
     ctx.moveTo(230, 144);
     ctx.quadraticCurveTo(214, 112, 200, 146);
     ctx.stroke();
+
+    if (style === 'rally') {
+      ctx.fillStyle = '#0f172a';
+      rr(ctx, 20, 152, 46, 16, 4); ctx.fill();
+      rr(ctx, 194, 152, 46, 16, 4); ctx.fill();
+    }
   }
 
   /* ---------- Bike and rider (rear view), design space 220 x 200 ---------- */
@@ -144,6 +193,7 @@
     opts = opts || {};
     const flame = opts.flame || 0;
     const t = opts.time || 0;
+    const style = opts.style || 'sport';
 
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
     ctx.beginPath();
@@ -271,6 +321,36 @@
     ctx.beginPath();
     ctx.ellipse(100, 18, 9, 5, -0.4, 0, Math.PI * 2);
     ctx.fill();
+
+    if (style === 'cruiser') {
+      /* Saddle bags and a wide bar. */
+      ctx.fillStyle = '#0f172a';
+      rr(ctx, 26, 120, 48, 38, 12); ctx.fill();
+      rr(ctx, 146, 120, 48, 38, 12); ctx.fill();
+      ctx.fillStyle = c.accent;
+      rr(ctx, 30, 128, 40, 5, 2); ctx.fill();
+      rr(ctx, 150, 128, 40, 5, 2); ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(24, 82);
+      ctx.lineTo(64, 88);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(196, 82);
+      ctx.lineTo(156, 88);
+      ctx.stroke();
+    } else if (style === 'super') {
+      /* Fairing winglets and a race tail. */
+      ctx.fillStyle = c.dark;
+      ctx.beginPath();
+      ctx.moveTo(64, 78); ctx.lineTo(30, 86); ctx.lineTo(58, 96); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(156, 78); ctx.lineTo(190, 86); ctx.lineTo(162, 96); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c.accent;
+      rr(ctx, 80, 74, 60, 6, 3); ctx.fill();
+    }
   }
 
   function colorsFrom(color, vehicle) {
@@ -280,15 +360,15 @@
     return { body: color, dark: U.shade(color, -0.58), accent: '#f1f5f9' };
   }
 
-  function makeRacerSprite(color, vehicle) {
-    const colors = colorsFrom(color, vehicle);
-    if (vehicle === 'bike') {
+  function makeRacerSprite(color, model) {
+    const colors = colorsFrom(color, model.type);
+    if (model.type === 'bike') {
       const cv = makeCanvas(220, 200);
-      drawBike(cv.getContext('2d'), colors, {});
+      drawBike(cv.getContext('2d'), colors, { style: model.style });
       return cv;
     }
     const cv = makeCanvas(260, 180);
-    drawCar(cv.getContext('2d'), colors, {});
+    drawCar(cv.getContext('2d'), colors, { style: model.style });
     return cv;
   }
 
@@ -420,7 +500,7 @@
   function build() {
     const racers = {};
     LD.CONFIG.ai.forEach((def, i) => {
-      racers['ai-' + i] = makeRacerSprite(def.color, def.vehicle);
+      racers['ai-' + i] = makeRacerSprite(def.color, LD.CONFIG.vehicles[def.model]);
     });
     const props = {
       lamp: makeLampSprite(),
