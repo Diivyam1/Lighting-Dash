@@ -313,7 +313,7 @@
         const pct = list[i].pct;
         const sprite = this.sprites.racers[r.spriteKey];
         if (!sprite) continue;
-        const v = C.vehicles[r.vehicle];
+        const v = { worldWidth: r.worldWidth || 380 };
         const scale = U.lerp(p1.scale, p2.scale, pct);
         const cx = U.lerp(p1.x, p2.x, pct);
         const cy = U.lerp(p1.y, p2.y, pct);
@@ -359,7 +359,7 @@
     /* ---------- Player machine ---------- */
     drawPlayer(state) {
       const ctx = this.ctx, W = this.width, H = this.height;
-      const isBike = state.vehicle === 'bike';
+      const isBike = state.vehicleType === 'bike';
       const baseW = U.clamp(
         Math.min(W * (isBike ? 0.26 : 0.34), H * (isBike ? 0.40 : 0.46)),
         130,
@@ -388,7 +388,7 @@
       ctx.rotate(roll);
       ctx.scale(destW / designW, destH / designH);
       ctx.translate(-designW / 2, -designH);
-      const opts = { flame: state.boosting ? 1 : 0, time: t, speedPct: speedPct };
+      const opts = { style: state.style, flame: state.boosting ? 1 : 0, time: t, speedPct: speedPct };
       if (isBike) LD.VehicleArt.drawBike(ctx, state.colors, opts);
       else LD.VehicleArt.drawCar(ctx, state.colors, opts);
       ctx.restore();
@@ -425,8 +425,9 @@
       const camY = cameraHeight + playerY;
 
       const shake = state.shake || 0;
-      const shakeX = shake ? (Math.random() - 0.5) * shake : 0;
-      const shakeY = shake ? (Math.random() - 0.5) * shake : 0;
+      const statLine = state.shake || 0;
+      const shakeX = statLine ? (Math.random() - 0.5) * statLine : 0;
+      const shakeY = statLine ? (Math.random() - 0.5) * statLine : 0;
 
       ctx.save();
       ctx.translate(shakeX, shakeY);
