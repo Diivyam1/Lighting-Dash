@@ -23,11 +23,22 @@
   </div>
   <div class="hud-bottom">
     <div class="hud-speed"><span id="hud-speed">0</span><small>KM/H</small></div>
-    <div class="hud-boost">
-      <div class="hud-boost-label">NITRO</div>
-      <div class="bar"><i id="hud-boost-fill"></i></div>
+    <div class="hud-gauges">
+      <div class="hud-gauge-row">
+        <span class="hud-gear" id="hud-gear">1</span>
+        <div class="hud-gauge">
+          <div class="bar rpm"><i id="hud-rpm-fill"></i></div>
+          <span class="hud-gauge-label">RPM</span>
+        </div>
+      </div>
+      <div class="hud-gauge-row">
+        <div class="hud-gauge">
+          <div class="bar"><i id="hud-boost-fill"></i></div>
+          <span class="hud-gauge-label">NITRO</span>
+        </div>
+      </div>
     </div>
-    <div id="hud-vehicle" class="hud-vehicle">CAR</div>
+    <div id="hud-vehicle" class="hud-vehicle">VORTEX GT</div>
   </div>
 </div>
 
@@ -35,47 +46,98 @@
 <div id="message" class="message"></div>
 <button id="sound-toggle" type="button" title="Sound on or off (M)">SOUND: ON</button>
 
-<!-- MENU -->
-<div id="menu" class="overlay">
-  <div class="menu-panel">
+<!-- HOME / LANDING PAGE -->
+<div id="home" class="overlay">
+  <div class="menu-panel home-panel">
     <header class="brand">
       <div class="brand-sub">Browser arcade racing</div>
       <h1>LIGHTING DASH</h1>
-      <p class="brand-tag">Pick a machine. Chase the sunset. Beat five rivals across three laps.</p>
+      <p class="brand-tag">Pick your machine in the garage. Then chase the sunset and beat five rivals over three laps.</p>
     </header>
 
-    <section>
-      <h2>1 · Choose your machine</h2>
-      <div class="cards" id="vehicle-cards">
-        <button class="card" type="button" data-vehicle="car">
-          <span class="card-title">Vortex GT <span class="badge">CAR</span></span>
-          <span class="card-desc">Fast on straights. Heavy in corners. Holds the road with ease.</span>
-          <span class="card-stats"><span class="tag">Top 285 km/h</span><span class="tag">Grip high</span><span class="tag">Nitro 324</span></span>
-        </button>
-        <button class="card" type="button" data-vehicle="bike">
-          <span class="card-title">Neon R1 <span class="badge">BIKE</span></span>
-          <span class="card-desc">Quick off the line and sharp in turns. Leans hard and drifts wide.</span>
-          <span class="card-stats"><span class="tag">Top 300 km/h</span><span class="tag">Grip low</span><span class="tag">Nitro 347</span></span>
-        </button>
+    <div class="home-summary">
+      <div class="summary-item">
+        <span class="summary-label">YOUR MACHINE</span>
+        <strong id="home-machine">Vortex GT · CAR</strong>
       </div>
-    </section>
-
-    <section>
-      <h2>2 · Choose a circuit</h2>
-      <div class="cards" id="circuit-cards"></div>
-    </section>
-
-    <div class="menu-actions">
-      <button id="start-btn" class="btn primary" type="button">START RACE <span>Enter</span></button>
+      <div class="summary-item">
+        <span class="summary-label">CURRENT CIRCUIT</span>
+        <strong id="home-circuit">Neon Bay</strong>
+      </div>
     </div>
+
+    <div class="home-actions">
+      <button id="home-race-btn" class="btn primary big" type="button">START RACE</button>
+      <button id="home-garage-btn" class="btn big" type="button">GARAGE</button>
+    </div>
+
+    <p class="home-note">Not sure which machine to take? Open the Garage, compare the cars and bikes, and race the one you like.</p>
 
     <div class="help">
       <div><b>↑ / W</b> Gas</div>
-      <div><b>↓ / S</b> Brake</div>
+      <div><b>↓ / S</b> Brake / Reverse</div>
       <div><b>← → / A D</b> Steer</div>
       <div><b>Shift / Space</b> Nitro</div>
       <div><b>P / Esc</b> Pause</div>
       <div><b>M</b> Sound</div>
+    </div>
+  </div>
+</div>
+
+<!-- RACE SETUP -->
+<div id="race-setup" class="overlay hidden">
+  <div class="menu-panel">
+    <header class="screen-head">
+      <button class="btn ghost back-btn" data-back="home" type="button">← HOME</button>
+      <h2>Choose a circuit</h2>
+    </header>
+
+    <div class="setup-machine">
+      <div class="summary-item">
+        <span class="summary-label">YOUR MACHINE</span>
+        <strong id="setup-machine">Vortex GT · CAR</strong>
+      </div>
+      <button id="setup-garage-btn" class="btn small ghost" type="button">CHANGE IN GARAGE</button>
+    </div>
+
+    <div class="cards" id="circuit-cards"></div>
+
+    <div class="menu-actions">
+      <button id="start-btn" class="btn primary" type="button">START RACE <span>Enter</span></button>
+      <button class="btn" data-back="home" type="button">BACK</button>
+    </div>
+  </div>
+</div>
+
+<!-- GARAGE -->
+<div id="garage" class="overlay hidden">
+  <div class="menu-panel">
+    <header class="screen-head">
+      <button class="btn ghost back-btn" data-back="home" type="button">← HOME</button>
+      <h2>Garage</h2>
+    </header>
+
+    <div class="garage-layout">
+      <div class="garage-preview-wrap">
+        <canvas id="garage-preview" width="560" height="340"></canvas>
+        <div class="garage-info">
+          <div class="garage-name"><span id="garage-name">Vortex GT</span> <span class="badge" id="garage-type">CAR</span></div>
+          <p class="garage-desc" id="garage-desc"></p>
+          <div class="stats" id="garage-stats"></div>
+        </div>
+      </div>
+      <div class="garage-list">
+        <div class="garage-tabs">
+          <button class="tab-btn selected" data-tab="cars" type="button">CARS</button>
+          <button class="tab-btn" data-tab="bikes" type="button">BIKES</button>
+        </div>
+        <div class="cards garage-cards" id="garage-cards"></div>
+      </div>
+    </div>
+
+    <div class="menu-actions">
+      <button id="garage-select-btn" class="btn primary" type="button">CONTINUE TO CIRCUIT</button>
+      <button class="btn" data-back="home" type="button">BACK TO HOME</button>
     </div>
   </div>
 </div>
@@ -87,7 +149,7 @@
     <div class="menu-actions column">
       <button id="resume-btn" class="btn primary" type="button">RESUME</button>
       <button id="restart-btn" class="btn" type="button">RESTART RACE</button>
-      <button id="pause-menu-btn" class="btn" type="button">MAIN MENU</button>
+      <button id="pause-menu-btn" class="btn" type="button">HOME</button>
     </div>
   </div>
 </div>
@@ -104,7 +166,7 @@
     </table>
     <div class="menu-actions">
       <button id="again-btn" class="btn primary" type="button">RACE AGAIN</button>
-      <button id="results-menu-btn" class="btn" type="button">MAIN MENU</button>
+      <button id="results-menu-btn" class="btn" type="button">HOME</button>
     </div>
   </div>
 </div>
