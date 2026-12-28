@@ -88,6 +88,7 @@
     btn.dataset.circuit = String(i);
     btn.dataset.theme = t.theme;
     btn.innerHTML =
+      '<canvas class="track-thumb" width="300" height="120" aria-label="' + t.name + ' circuit layout"></canvas>' +
       '<span class="card-title">' + t.name + '</span>' +
       '<span class="track-kind">' + t.kind + '</span>' +
       '<span class="card-desc">' + t.desc + '</span>' +
@@ -95,6 +96,7 @@
       '<span class="best-note" data-best="' + i + '"></span>';
     btn.addEventListener('click', function () { selectCircuit(i); });
     circuitWrap.appendChild(btn);
+    if (LD.CircuitPreview) LD.CircuitPreview.draw(btn.querySelector('.track-thumb'), i);
   });
 
   function updateBestNotes() {
@@ -111,6 +113,7 @@
     circuitWrap.querySelectorAll('.card').forEach(function (c) {
       c.classList.toggle('selected', Number(c.dataset.circuit) === i);
     });
+    if (LD.CareerUI && LD.CareerUI.updateCircuitPreview) LD.CareerUI.updateCircuitPreview();
     ui.homeCircuit.textContent = trackDefs[i].name;
     if (game.phase === 'menu') {
       game.showAttract(i);
