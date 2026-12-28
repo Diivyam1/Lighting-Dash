@@ -19,13 +19,13 @@
     const pivot = new THREE.Group();
     const spin = new THREE.Group();
     const tire = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius, radius, width, 20),
-      new THREE.MeshStandardMaterial({ color: tireColor || '#111827', roughness: 0.85, metalness: 0.08 })
+      new THREE.CylinderGeometry(radius, radius, width, 24),
+      new THREE.MeshStandardMaterial({ color: tireColor || '#111827', roughness: 0.9, metalness: 0.05 })
     );
     tire.rotation.z = Math.PI / 2;
     const rim = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, width + 0.02, 12),
-      new THREE.MeshStandardMaterial({ color: rimColor || '#cbd5e1', roughness: 0.3, metalness: 0.82 })
+      new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, width + 0.02, 16),
+      new THREE.MeshPhysicalMaterial({ color: rimColor || '#cbd5e1', roughness: 0.25, metalness: 0.85, clearcoat: 0.6, clearcoatRoughness: 0.1 })
     );
     rim.rotation.z = Math.PI / 2;
     const spoke = new THREE.Mesh(
@@ -42,12 +42,12 @@
     const bodyGroup = new THREE.Group();
     root.add(bodyGroup);
 
-    const bodyMat = new THREE.MeshStandardMaterial({ color: profile.colors.body, roughness: 0.28, metalness: 0.62 });
+    const bodyMat = new THREE.MeshPhysicalMaterial({ color: profile.colors.body, roughness: 0.22, metalness: 0.7, clearcoat: 1.0, clearcoatRoughness: 0.05, reflectivity: 0.9 });
     const darkMat = new THREE.MeshStandardMaterial({ color: profile.colors.dark, roughness: 0.5, metalness: 0.4 });
-    const accentMat = new THREE.MeshStandardMaterial({ color: profile.colors.accent, roughness: 0.35, metalness: 0.55 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.08, metalness: 0.9, transparent: true, opacity: 0.78 });
-    const headMat = new THREE.MeshStandardMaterial({ color: '#fef9c3', emissive: '#fef08a', emissiveIntensity: 1.4 });
-    const tailMat = new THREE.MeshStandardMaterial({ color: '#dc2626', emissive: '#ef4444', emissiveIntensity: 0.8 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: profile.colors.accent, roughness: 0.3, metalness: 0.6 });
+    const glassMat = new THREE.MeshPhysicalMaterial({ color: '#0f172a', roughness: 0.05, metalness: 0.9, transparent: true, opacity: 0.6, transmission: 0.6, thickness: 0.5, clearcoat: 1.0 });
+    const headMat = new THREE.MeshStandardMaterial({ color: '#fef9c3', emissive: '#fef08a', emissiveIntensity: 1.6 });
+    const tailMat = new THREE.MeshStandardMaterial({ color: '#dc2626', emissive: '#ef4444', emissiveIntensity: 1.0 });
 
     const W = profile.width, H = profile.height, L = profile.length;
     const wheelR = profile.wheelRadius;
