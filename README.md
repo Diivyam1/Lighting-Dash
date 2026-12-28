@@ -2,6 +2,25 @@
 
 A neon arcade racing game for the browser. Start on the home page, pick a car or a bike in the garage, choose one of six circuits, and race five rivals over three laps.
 
+## 3D Simulator (Phases 3, 4 & 5)
+
+Launch **3D SIMULATOR** from the home screen (alongside **CLASSIC 2D** retro mode).
+
+- **Phase 3 — Vehicle-Specific 3D Physics & Controls (`js/sim/`)**
+  - Fixed `120 Hz` simulation loop (`physics-world.js`) decoupled from rendering with pose interpolation.
+  - Rapier3D integration (`rapier-bridge.js`) with automatic deterministic pure-JS fallback when offline.
+  - Pacejka-inspired tire model (`tire-model.js`), friction ellipse, surface grip multipliers, and optional thermal/wear simulation.
+  - Distinct **FWD / RWD / AWD** cars (`vortex-gt`, `thunder-ss`, `apex-rs`, `rally-x`, `civic-fwd`), **Formula 1** (`apex-f1` with high downforce, hybrid ERS & DRS), and **Motorcycles** (`neon-r1` superbike, `shadow-cruiser`, `volt-rx`, `motogp-gp26` prototype with winglets and 64° lean).
+  - Progressive analog throttle/brake, Gamepad API support, steering sensitivity & dead-zone, manual/auto transmission with clutch, handbrake, configurable ABS/TC, and nitro strictly restricted to **Arcade** mode.
+- **Phase 4 — Collision, Crash & Damage (`js/damage/`)**
+  - Oriented XZ vehicle-to-vehicle and barrier impact solver (`collision-system.js`) with severity tiers (`low`/`medium`/`high`), mass-weighted impulses, sliding friction, high-speed clamps, and anti-stuck recovery.
+  - Structural damage zones (`damage-model.js`) for cars/F1 and motorcycles (with non-graphic tip-over recovery), non-destructive visual denting/scuffs/cracks/broken lights/detachable cosmetic parts (`visual-damage.js`), pooled sparks/smoke/debris/skid marks (`effects.js`), and full **Garage Repair**.
+- **Phase 5 — 3D Cockpits & Premium Racing HUD (`js/cockpit/`, `js/hud/`)**
+  - Distinct 3D cockpits per vehicle category (`car`, `f1`, `superbike`, `cruiser`, `motogp`) with animated steering/handlebars, live `CanvasTexture` instrument clusters, F1 Halo & 15 shift LEDs, and mirror/windshield crack hooks.
+  - Dark-glass responsive HUD driven strictly by live physics telemetry: km/h ↔ mph toggle, SVG RPM arc + shift strip, gear, timers, live mini-map, opponent deltas, damage silhouettes, context-sensitive ERS/DRS/Nitro/Tire/Lean widgets, and configurable HUD scale (`0.75×`–`1.35×`).
+
+See [`docs/PHYSICS_AND_LIMITATIONS.md`](docs/PHYSICS_AND_LIMITATIONS.md) for equations, vehicle specs, and limitations, and open `tests/acceptance.html` in a browser to run the automated acceptance suite.
+
 ## Play now
 
 The game needs no build step and no dependencies.
