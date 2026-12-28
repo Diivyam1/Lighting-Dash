@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="css/hud-3d.css">
 <link rel="stylesheet" href="css/expanded.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<link rel="stylesheet" href="css/paddock.css">
 </head>
 <body>
 <canvas id="game" aria-label="Lighting Dash classic race track"></canvas>
@@ -138,49 +139,26 @@
 
 <!-- HOME / LANDING PAGE -->
 <div id="home" class="overlay">
-  <div class="menu-panel home-panel">
-    <header class="brand">
-      <div class="brand-sub">Browser arcade racing</div>
-      <h1>LIGHTING DASH</h1>
-      <p class="brand-tag">Pick your machine in the garage. Then chase the sunset and beat five rivals over three laps.</p>
-    </header>
-
-    <div class="home-summary">
-      <div class="summary-item">
-        <span class="summary-label">YOUR MACHINE</span>
-        <strong id="home-machine">Vortex GT · CAR</strong>
-      </div>
-      <div class="summary-item">
-        <span class="summary-label">CURRENT CIRCUIT</span>
-        <strong id="home-circuit">Neon Bay</strong>
-      </div>
-    </div>
-
-    <div class="home-actions">
-      <button id="home-3d-btn" class="btn primary big" type="button">3D SIMULATOR</button>
-      <button id="home-race-btn" class="btn big" type="button">CLASSIC 2D</button>
-      <button id="home-garage-btn" class="btn big" type="button">GARAGE</button>
-      <button id="home-modes-btn" class="btn" type="button">RACE MODES</button>
-      <button id="home-catalogue-btn" class="btn" type="button">VEHICLE CATALOGUE</button>
-      <button id="home-audio-btn" class="btn ghost small" type="button">AUDIO MIXER</button>
-    </div>
-
-    <div class="home-credits-line">
-      <b id="home-credits">Credits: 2500</b>
-      <span id="home-profile-summary">0 races · 0 wins · 0 podiums · 0 km</span>
-    </div>
-
-    <p class="home-note">Not sure which machine to take? Open the Garage, compare the cars and bikes, and race the one you like.</p>
-
-    <div class="help">
-      <div><b>↑ / W</b> Gas</div>
-      <div><b>↓ / S</b> Brake / Reverse</div>
-      <div><b>← → / A D</b> Steer</div>
-      <div><b>Shift / Space</b> Nitro</div>
-      <div><b>P / Esc</b> Pause</div>
-      <div><b>M</b> Sound</div>
-    </div>
+  <header class="pit-header"><span class="bolt" aria-hidden="true">ϟ</span> LIGHTING <i>DASH</i><span id="home-credits"></span></header>
+  <div id="hero-stage"><span id="hero-index"></span>
+    <div id="turntable"><canvas id="show-car" aria-label="Selected 3D vehicle. Drag to rotate."></canvas><span id="studio-status">Preparing vehicle…</span></div>
   </div>
+  <nav class="pit-nav" aria-label="Main menu">
+    <div class="pit-kicker">RACE WEEKEND</div>
+    <button id="home-3d-btn"><svg viewBox="0 0 24 24"><path d="M5 21V3l14 3-3 4 3 5-14-3"/></svg>Quick race <b>›</b></button>
+    <button id="home-modes-btn"><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3q0 7 6 6m8-6h4q0 7-6 6m-3 2v5m-5 1h10"/></svg>Events &amp; circuits</button>
+    <button id="home-catalogue-btn"><svg viewBox="0 0 24 24"><path d="M3 20V8l9-5 9 5v12M7 20V10h10v10M7 14h10m-10 4h10"/></svg>Garage <small>40</small></button>
+    <button id="open-settings"><svg viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h10m4 0h4"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Driving settings</button>
+    <button id="home-audio-btn"><svg viewBox="0 0 24 24"><path d="M3 10v4m5-8v12m5-15v18m5-14v10m4-7v4"/></svg>Audio mixer</button>
+    <div class="pit-extra"><button id="home-race-btn">Classic 2D</button><button id="home-garage-btn">Classic garage</button></div>
+  </nav>
+  <div class="hero-caption">
+    <div class="pit-kicker" id="hero-class"></div>
+    <div class="hero-controls"><button id="hero-prev" aria-label="Previous vehicle">‹</button><strong id="hero-name"></strong><button id="hero-next" aria-label="Next vehicle">›</button></div>
+    <span id="hero-data"></span><button id="rotate-btn"></button>
+  </div>
+  <footer class="pit-footer"><span id="home-profile-summary"></span><span>UP NEXT &nbsp; / &nbsp; <strong id="home-circuit"></strong></span></footer>
+  <span id="home-machine" hidden></span>
 </div>
 
 <!-- RACE SETUP -->
@@ -280,7 +258,7 @@
   <div class="menu-panel wide">
     <header class="screen-head">
       <button id="catalogue-back-btn" class="btn ghost back-btn cat-close" type="button">← BACK</button>
-      <h2>Vehicle Catalogue</h2>
+      <h2>Garage</h2><button id="equip" class="btn primary">Select vehicle</button>
     </header>
     <div class="cat-header-row">
       <div class="garage-tabs" id="catalogue-tabs"></div>
@@ -288,7 +266,7 @@
     </div>
     <div class="cat-layout">
       <div class="cat-preview-wrap">
-        <canvas id="catalogue-canvas" width="560" height="340" aria-label="Vehicle placeholder preview"></canvas>
+        <div id="garage-stage"></div><canvas hidden id="catalogue-canvas" width="560" height="340" aria-label="Vehicle placeholder preview"></canvas>
         <div class="cat-controls">
           <button id="cat-rot-left" class="btn small" type="button">⟲ ROTATE</button>
           <button id="cat-rot-right" class="btn small" type="button">ROTATE ⟳</button>
@@ -301,9 +279,9 @@
         <span id="catalogue-status" class="cat-status warn">ASSET UNAVAILABLE · PLACEHOLDER PREVIEW ONLY</span>
         <div class="cat-headline"><h3 id="catalogue-name">—</h3><span id="catalogue-meta" class="cat-meta"></span></div>
         <div id="catalogue-specs" class="cat-specs"></div>
-        <p id="catalogue-asset-msg" class="cat-asset-msg"></p>
-        <button id="cat-load-btn" class="btn small" type="button">TRY LOAD 3D MODEL</button>
-        <div id="catalogue-asset-record" class="cat-asset-record"></div>
+        <details><summary>Model details</summary><p id="catalogue-asset-msg" class="cat-asset-msg"></p>
+        <button id="cat-load-btn" class="btn small" type="button">CHECK MODEL FILE</button>
+        <div id="catalogue-asset-record" class="cat-asset-record"></div></details>
       </div>
       <div class="cat-list-wrap">
         <div class="cards garage-cards" id="catalogue-cards"></div>
@@ -490,5 +468,6 @@
 <script src="js/scene3d/graphics-ui.js"></script>
 <script src="js/sim/garage-bridge.js"></script>
 <script src="js/main.js"></script>
+<script src="js/vehicles/studio.js"></script>
 </body>
 </html>

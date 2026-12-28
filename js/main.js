@@ -514,6 +514,7 @@
     lastT = now;
 
     if (game.phase === 'menu') {
+      if (LD.simApp?.active || !ui.home.classList.contains('hidden')) return;
       attractZ = U.mod(attractZ + 5200 * dt, game.track.length);
       renderer.render(game.attractState(attractZ, selectedVehicle, dt));
       audio.silenceEngine();
@@ -536,6 +537,14 @@
     }
   }
 
+  $('open-settings').onclick = () => {
+    LD.simApp._syncDrawerValues();
+    $('sim-drawer').classList.remove('hidden');
+  };
+  $('home').addEventListener('click', e => {
+    if (!e.target.closest('#open-settings')) $('sim-drawer').classList.add('hidden');
+  });
+  $('career-circuit').addEventListener('change', e => selectCircuit(Number(e.target.value)));
   /* ---------- Boot ---------- */
   updateSummaries();
   game.showAttract(selectedCircuit);
