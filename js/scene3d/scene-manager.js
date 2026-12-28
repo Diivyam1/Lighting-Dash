@@ -290,6 +290,14 @@
       this.trackData = trackData;
       if (this.trackGroup) {
         this.scene.remove(this.trackGroup);
+        const owned = new Set();
+        this.trackGroup.traverse(o => {
+          if(o.isInstancedMesh) owned.add(o);
+          if(o.geometry) owned.add(o.geometry);
+          if(o.material) owned.add(o.material);
+          if(o.material?.map) owned.add(o.material.map);
+        });
+        for (const resource of owned) resource.dispose();
         this.trackGroup = null;
       }
       if (LD.Scene3D.Environment) LD.Scene3D.Environment.clear(this.scene);

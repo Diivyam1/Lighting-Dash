@@ -247,8 +247,42 @@
     /* Main asphalt road */
     const road = makeRibbon(-rhw, rhw, 0.0, pal.light.road, 0.78, 0.1);
     road.name = 'Asphalt';
+    // Tile an aggregate texture along the spline. Two polished tracks per lane
+    // vary both the diffuse colour and the response to wet road lighting.
+    let randomState = trackData.def.seed || 1;
+    const noise = () => ((randomState = (Math.imul(1664525,randomState)+1013904223) >>> 0) / 4294967296);
+    const width = 512, height = 256, data = new Uint8Array(width*height*4);
+    const grain = Array.from({length:width},()=>noise());
+    for (let y=0,k=0; y<height; y++) {
+      for(let x=0; x<width; x++) {
+        const centre = Math.abs((x/width-.5)*rhw*2);
+        const path = Math.abs(centre-rhw*.42)-.84;
+        const wear = Math.exp(-path*path*2);
+        const value = Math.round(174+noise()*69+grain[x]*12-wear*42);
+        data[k++]=value;
+        data[k++]=value;
+        data[k++]=value;
+        data[k++]=255;
+      }
+    }
+    const aggregate = new THREE.DataTexture(data,width,height);
+    aggregate.wrapT = aggregate.wrapS = THREE.RepeatWrapping;
+    aggregate.generateMipmaps = true;
+    aggregate.minFilter = THREE.LinearMipmapLinearFilter;
+    aggregate.magFilter = THREE.LinearFilter;
+    aggregate.anisotropy = 4;
+    aggregate.repeat.y = Math.round(trackData.length/8)*4/n;
+    aggregate.needsUpdate = true;
+    road.material.map = road.material.roughnessMap = aggregate;
     road.receiveShadow = true;
     group.add(road);
+
+    for (const side of [-1,1]) {
+      const edge = makeRibbon(side*(rhw-.31),side*(rhw-.15),.012,'#f8f8ed',.62,0);
+      edge.material.polygonOffset = true;
+      edge.material.polygonOffsetFactor = -1;
+      group.add(edge);
+    }
 
     /* Center dashed racing line */
     const lineGeo = new THREE.PlaneGeometry(0.24, 3.6);
@@ -258,7 +292,8 @@
       const sp = samples[i];
       const dash = new THREE.Mesh(lineGeo, lineMat);
       dash.position.set(sp.x, sp.y + 0.025, sp.z);
-      dash.rotation.y = Math.atan2(sp.tx, sp.tz);
+      const grade = (samples[(i+1)%n].y-samples[(i+n-1)%n].y)/(2*trackData.length/n);
+      dash.rotation.set(-Math.atan(grade),Math.atan2(sp.tx,sp.tz),0,'YXZ');
       group.add(dash);
     }
 
@@ -311,6 +346,29 @@
           strip.rotation.copy(wall.rotation);
           group.add(strip);
         }
+      }
+    }
+
+    // Fluorescent chevrons sit on the outside of the tightest bends.
+    const panel = new THREE.BoxGeometry(2.4,1.24,.09);
+    const panelMat = new THREE.MeshStandardMaterial({color:0x111722,roughness:.61});
+    const arm = new THREE.BoxGeometry(.78,.22,.1);
+    const paint = new THREE.MeshBasicMaterial({color:0xffd44e});
+    for (let i=0; i<n; i+=3) {
+      const sp=samples[i];
+      if (Math.abs(sp.curvature)<.115) continue;
+      const side=Math.sign(sp.curvature);
+      const p=new THREE.Vector3(sp.x+sp.nx*side*(bhw+.22),sp.y+1.76,sp.z+sp.nz*side*(bhw+.22));
+      const yaw=Math.atan2(sp.tx,sp.tz)+side*.67;
+      const board=new THREE.Mesh(panel,panelMat);
+      board.position.copy(p);
+      board.rotation.y=yaw;
+      group.add(board);
+      for (const x of [-.55,.55]) for (const y of [-1,1]) {
+        const bar=new THREE.Mesh(arm,paint);
+        bar.position.set(x,.235*y,-.075).applyQuaternion(board.quaternion).add(p);
+        bar.rotation.set(0,yaw,side*y*.69,'YXZ');
+        group.add(bar);
       }
     }
 
