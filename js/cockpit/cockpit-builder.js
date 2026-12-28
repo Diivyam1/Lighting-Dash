@@ -128,8 +128,8 @@
   function drawCarCluster(ctx, t, profile, unit, blinkOn) {
     const accent = (profile.colors && profile.colors.accent) || '#22e3ff';
     const bodyCol = (profile.colors && profile.colors.body) || '#ff2e63';
-    const rpmFrac = clamp(t.rpmFrac != null ? t.rpmFrac : (t.rpm || 0) / Math.max(1, t.redlineRpm || 7000), 0, 1.05);
     const redline = t.redlineRpm || (profile.engine && profile.engine.redlineRpm) || 7000;
+    const rpmFrac = clamp(t.rpmFrac != null ? t.rpmFrac : (t.rpm || 0) / Math.max(1, redline), 0, 1.05);
     const sp = formatSpeed(t, unit);
     const warn = t.warnings || {};
     const dmg = t.damage || null;
