@@ -85,10 +85,10 @@
         this.scene.add(this.sun.target);
         this.scene.add(this.hemi, this.sun, this.rim);
 
-        /* Distant horizon ground plane */
+        /* Distant horizon ground plane — PBR asphalt-like base. */
         this.ground = new THREE.Mesh(
           new THREE.PlaneGeometry(3200, 3200),
-          new THREE.MeshStandardMaterial({ color: '#0b0820', roughness: 1.0, metalness: 0.0 })
+          new THREE.MeshStandardMaterial({ color: '#0b0820', roughness: 0.85, metalness: 0.05 })
         );
         this.ground.rotation.x = -Math.PI / 2;
         this.ground.position.y = -0.35;
