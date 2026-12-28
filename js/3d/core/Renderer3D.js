@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import { PostProcessing3D } from './PostProcessing3D.js';
 
 const QUALITY = {
   low: { pixelRatio: 1, shadowMapSize: 0, shadows: false },
@@ -38,7 +38,8 @@ export class Renderer3D {
     this._resize = this.resize.bind(this);
     window.addEventListener('resize', this._resize);
     this.resize();
-  }
+    this.postProcessing = new PostProcessing3D(this);
+    this.postProcessing.setQuality(this.settings.quality || 'medium');
 
   resize() {
     const w = Math.max(1, window.innerWidth);
@@ -49,7 +50,7 @@ export class Renderer3D {
     this.renderer.setSize(w, h, false);
     this.canvas.style.width = w + 'px';
     this.canvas.style.height = h + 'px';
-  }
+    if (this.postProcessing) this.postProcessing.resize();
 
   applySettings(settings) {
     const next = { ...this.settings, ...settings };
@@ -64,6 +65,7 @@ export class Renderer3D {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.settings.pixelRatio));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     if (this.settings.shadows) this.enableShadows();
+    if (this.postProcessing) this.postProcessing.setQuality(this.settings.quality);
     return this.settings;
   }
 
@@ -94,7 +96,8 @@ export class Renderer3D {
   }
 
   render() {
-    this.renderer.render(this.scene, this.camera);
+    if (this.postProcessing) this.postProcessing.render();
+    else this.renderer.render(this.scene, this.camera);
   }
 
   dispose() {
