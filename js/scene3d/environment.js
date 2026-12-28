@@ -432,7 +432,7 @@
           seeds[i * 4 + 2] = (Math.random() - 0.5) * 46;
           seeds[i * 4 + 3] = 26 + Math.random() * 20;
         }
-        const mat = new THREE.LineBasicMaterial({ color: '#bfefff', transparent: true, opacity: 0.5 });
+        const mat = new THREE.LineBasicMaterial({ color: '#bfefff', transparent: true, opacity: 0.65, linewidth: 1 });
         const lines = new THREE.LineSegments(geo, mat);
         lines.frustumCulled = false;
         group.add(lines);
