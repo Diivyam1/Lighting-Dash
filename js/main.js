@@ -365,9 +365,20 @@
   }
 
   $('start-btn').addEventListener('click', startRace);
-  $('resume-btn').addEventListener('click', resumeRace);
-  $('restart-btn').addEventListener('click', startRace);
-  $('pause-menu-btn').addEventListener('click', goHome);
+  function pauseAction(classic, action) {
+    if (!LD.simApp?.active) return classic();
+    ui.pause.classList.add('hidden');
+    if (action === 'home') return LD.SimBridge.exitToHome();
+    if (action === 'restart') {
+      const opts = LD.SimBridge.getSession()?.options;
+      LD.simApp.stop();
+      return LD.SimBridge.launch(opts);
+    }
+    LD.simApp._handleAction('pause');
+  }
+  $('resume-btn').addEventListener('click', () => pauseAction(resumeRace,'resume'));
+  $('restart-btn').addEventListener('click', () => pauseAction(startRace,'restart'));
+  $('pause-menu-btn').addEventListener('click', () => pauseAction(goHome,'home'));
   $('again-btn').addEventListener('click', startRace);
   $('results-menu-btn').addEventListener('click', goHome);
 

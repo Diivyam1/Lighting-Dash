@@ -195,6 +195,8 @@
       if (hudWrap) hudWrap.classList.remove('hidden');
       const pillBar = document.getElementById('hud-3d-pills');
       if (pillBar) pillBar.classList.remove('hidden');
+      this.controls.release();
+      this.active = true;
       this._setTouchVisible(this.touchVisible);
 
       this.phase = 'countdown';
@@ -212,6 +214,8 @@
 
     stop() {
       this.active = false;
+      this.controls.release();
+      document.getElementById('pause').classList.add('hidden');
       this.paused = false;
       cancelAnimationFrame(this.rafId);
       this.canvas.classList.add('hidden');
@@ -292,6 +296,7 @@
       } else if (action === 'repair') {
         this.repairVehicle(this.vehicleId);
       } else if (action === 'pause') {
+        this.controls.release();
         this.paused = !this.paused;
         const p = document.getElementById('pause');
         if (p) p.classList.toggle('hidden', !this.paused);
@@ -319,11 +324,8 @@
     }
 
     _controlsFor(entity, dt) {
+      if (this.phase !== 'racing' || entity.progress.finished) return {throttle:0,brake:1,steer:0,manualTransmission:true};
       if (entity.isPlayer) {
-        if (this.phase === 'countdown') {
-          const inp = this.controls.sample(dt);
-          return Object.assign({}, inp, { brake: 1.0, handbrake: true, steer: 0 });
-        }
         return this.controls.sample(dt);
       }
       /* AI driver: follows look-ahead point along spline with corner braking & lane bias */
@@ -482,6 +484,7 @@
         const el = document.getElementById(id);
         if (el) el.addEventListener(ev, fn);
       };
+      bind('sim-pause-btn', 'click', () => this._handleAction('pause'));
       bind('cam-toggle-btn', 'click', () => this._handleAction('camera'));
       bind('sim-touch-btn', 'click', () => {
         this.touchVisible = !this.touchVisible;

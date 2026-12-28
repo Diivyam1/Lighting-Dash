@@ -20,6 +20,7 @@
 <div id="hud-3d-pills" class="hud-pill-bar hidden">
   <span id="sim-mode-badge" class="sim-mode-badge">MODE: QUICK</span>
   <span id="sim-credits" class="sim-credits-badge">CREDITS: 2500</span>
+  <button id="sim-pause-btn" class="cam-toggle-pill" type="button">PAUSE</button>
   <button id="cam-toggle-btn" class="cam-toggle-pill" type="button">CAM: CHASE</button>
   <button id="sim-touch-btn" class="cam-toggle-pill" type="button">TOUCH: OFF</button>
   <button id="sim-unit-btn" class="cam-toggle-pill" type="button">UNIT: KMH</button>
@@ -61,10 +62,10 @@
       <span><b>W / ↑</b> Gas</span>
       <span><b>S / ↓</b> Brake / Reverse</span>
       <span><b>A D / ← →</b> Steer</span>
-      <span><b>Space</b> Handbrake</span>
-      <span><b>Q E</b> Shift down / up</span>
+      <span><b>Space</b> Handbrake / bike rear</span>
+      <span><b>Q E</b> Manual down / up</span>
       <span><b>C</b> Clutch</span>
-      <span><b>Shift</b> Nitro (Arcade)</span>
+      <span><b>Shift</b> Turbo / arcade boost</span>
       <span><b>R</b> DRS</span>
       <span><b>F</b> ERS mode</span>
       <span><b>V</b> Camera</span>
@@ -397,12 +398,12 @@
       <button type="button" class="sim-tbtn small" data-sim-key="shiftDown" aria-label="Shift down">Q ▼</button>
       <button type="button" class="sim-tbtn small" data-sim-key="shiftUp" aria-label="Shift up">E ▲</button>
     </div>
-    <button type="button" class="sim-tbtn steer" data-sim-key="left" aria-label="Steer left">◀</button>
-    <button type="button" class="sim-tbtn steer" data-sim-key="right" aria-label="Steer right">▶</button>
+    <button type="button" class="sim-tbtn steer" data-sim-key="steerLeft" aria-label="Steer left">◀</button>
+    <button type="button" class="sim-tbtn steer" data-sim-key="steerRight" aria-label="Steer right">▶</button>
   </div>
   <div class="sim-touch-right">
-    <button type="button" class="sim-tbtn small" data-sim-key="handbrake" aria-label="Handbrake">HB</button>
-    <button type="button" class="sim-tbtn small" data-sim-key="nitro" aria-label="Nitro">N2O</button>
+    <button type="button" class="sim-tbtn small" data-sim-key="handbrake" aria-label="Handbrake">REAR</button>
+    <button type="button" class="sim-tbtn small" data-sim-key="nitro" aria-label="Nitro">BOOST</button>
     <button type="button" class="sim-tbtn" data-sim-key="brake" aria-label="Brake">BRAKE</button>
     <button type="button" class="sim-tbtn big" data-sim-key="throttle" aria-label="Gas">GAS</button>
   </div>
