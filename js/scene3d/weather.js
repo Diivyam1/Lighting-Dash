@@ -83,10 +83,12 @@
       horizon.set(id.skyMid).lerp(cloud,day).lerp(warm,sunset*.82).multiplyScalar(1+flash);
       mgr.scene.fog.color.copy(horizon);
       mgr.hemi.color.copy(horizon).lerp(cloud,.55);
-      mgr.hemi.intensity=.86+day*.95+flash*1.8;
-      mgr.sun.intensity=(.72+day*2.2)*(1-id.rain*.34)+flash*3;
+      mgr.hemi.intensity=1.27+day*.72+flash*1.8;
+      mgr.rim.intensity=1.28-day*.64;
+      mgr.rim.color.set(0xb7dcff);
+      mgr.sun.intensity=(1.32+day*1.85)*(1-id.rain*.34)+flash*3;
       mgr.sun.color.set(0xfff5de).lerp(warm,sunset*.32);
-      mgr.scene.environmentIntensity=.46+day*.47;
+      mgr.scene.environmentIntensity=.83+day*.2;
       if(!p)return;
       const dx=Math.sin(p.yaw),dz=Math.cos(p.yaw), pos=p.position;
       head.intensity=(1-day)*105;

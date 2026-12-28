@@ -80,3 +80,6 @@ body:has(#sim-drawer:not(.hidden)) #sim-perf {display:block;bottom:4px}
 #hud-3d-pills {left:50%;transform:translateX(-50%);width:max-content;right:auto}
 @media(max-width:1250px){#sim-mode-badge,#sim-credits{display:none}}
 @media(max-width:700px){#hud-3d-pills button{font-size:9px;padding:5px}}
+
+#hero-stage #show-car {mask-image:linear-gradient(black 83%,transparent 100%)}
+#garage-stage{overflow:hidden}

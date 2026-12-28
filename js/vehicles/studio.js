@@ -32,7 +32,7 @@
       handle = next;
       const bounds = new T.Box3().setFromObject(handle.root);
       const size = bounds.getSize(new T.Vector3());
-      rig.scale.setScalar(5 / Math.hypot(size.x,size.z));
+      rig.scale.setScalar((LD.Sim.VEHICLES.isBike(id)?4.34:4.87) / Math.hypot(size.x,size.z));
       handle.root.position.y = -bounds.min.y;
       rig.add(handle.root);
       $('studio-status').textContent = '';
@@ -106,7 +106,7 @@
       camera.aspect=w/h;camera.updateProjectionMatrix();
     }
     const angle=v?v.yaw:yaw, elevation=v?Math.max(.09,v.pitch):pitch;
-    const dist=Math.max(6.85,11.3/camera.aspect);
+    const dist=Math.max(7.18,11.3/camera.aspect);
     camera.position.set(0,dist*Math.sin(elevation)+.68,dist*Math.cos(elevation));
     camera.lookAt(0,.68,0);
     rig.rotation.y=shadow.rotation.z=angle;
