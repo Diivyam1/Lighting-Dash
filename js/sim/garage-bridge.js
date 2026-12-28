@@ -70,15 +70,21 @@
   });
 
   window.addEventListener('DOMContentLoaded', () => {
-    const audio = new LD.Audio();
+    const audio = LD.getAudio();
     const simApp = new LD.SimApp.SimulatorApp({
       canvas: document.getElementById('game3d'),
       hudContainer: document.getElementById('hud-3d'),
       audio: audio,
       onExit: () => {
+        if (LD.getAudio()) LD.getAudio().stopRace();
+        ['sim-results', 'race-modes', 'catalogue'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.classList.add('hidden');
+        });
         const home = document.getElementById('home');
         if (home) home.classList.remove('hidden');
         simApp.updateRepairUI();
+        if (LD.CareerUI && LD.CareerUI.refresh) LD.CareerUI.refresh();
       }
     });
     window.LD.simApp = simApp;
