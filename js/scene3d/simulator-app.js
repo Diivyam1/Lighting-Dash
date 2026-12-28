@@ -31,6 +31,8 @@
       this.onStatus = opts.onStatus || null;
 
       this.controls = new LD.Sim.InputControls();
+      this.touchVisible = !!this.controls.isTouchDevice;
+      this.controls.onTouch = () => { if (this.audio && this.audio.unlock) this.audio.unlock(); };
       this.sceneMgr = new LD.Scene3D.SceneManager(this.canvas);
       this.collisionSys = new LD.Damage.CollisionSystem();
       this.damageModel = new LD.Damage.DamageModel();
@@ -178,8 +180,13 @@
       }
 
       this.canvas.classList.remove('hidden');
+      const soundBtn = document.getElementById('sound-toggle');
+      if (soundBtn) soundBtn.classList.add('hidden');
+      const hudWrap = document.getElementById('hud-3d');
+      if (hudWrap) hudWrap.classList.remove('hidden');
       const pillBar = document.getElementById('hud-3d-pills');
       if (pillBar) pillBar.classList.remove('hidden');
+      this._setTouchVisible(this.touchVisible);
 
       this.phase = 'countdown';
       this.countdown = 3.0;
@@ -202,8 +209,14 @@
       if (this.hud) this.hud.setVisible(false);
       const pillBar = document.getElementById('hud-3d-pills');
       if (pillBar) pillBar.classList.add('hidden');
+      const hudWrap = document.getElementById('hud-3d');
+      if (hudWrap) hudWrap.classList.add('hidden');
+      this._setTouchVisible(false);
+      if (this.controls && this.controls.clearTouch) this.controls.clearTouch();
       const drawer = document.getElementById('sim-drawer');
       if (drawer) drawer.classList.add('hidden');
+      const soundBtn = document.getElementById('sound-toggle');
+      if (soundBtn) soundBtn.classList.remove('hidden');
       if (this.audio && this.audio.silenceEngine) this.audio.silenceEngine();
       if (this.playerEntity && this.playerEntity.damage) {
         this.damageStore[this.vehicleId] = this.playerEntity.damage;
@@ -242,6 +255,19 @@
     _handleImpact(imp) {
       if (!imp) return;
       this.effects.emitImpact(imp);
+    }
+
+    _setTouchVisible(visible) {
+      const root = document.getElementById('sim-touch');
+      const show = !!(visible && this.active);
+      if (root) root.classList.toggle('hidden', !show);
+      const btn = document.getElementById('sim-touch-btn');
+      if (btn) {
+        btn.textContent = 'TOUCH: ' + (this.touchVisible ? 'ON' : 'OFF');
+        btn.classList.toggle('active', !!this.touchVisible);
+      }
+      document.body.classList.toggle('sim-touch-on', show);
+      if (!show && this.controls && this.controls.clearTouch) this.controls.clearTouch();
     }
 
     _handleAction(action) {
@@ -447,6 +473,10 @@
         if (el) el.addEventListener(ev, fn);
       };
       bind('cam-toggle-btn', 'click', () => this._handleAction('camera'));
+      bind('sim-touch-btn', 'click', () => {
+        this.touchVisible = !this.touchVisible;
+        this._setTouchVisible(this.touchVisible);
+      });
       bind('sim-unit-btn', 'click', () => {
         const next = this.controls.settings.unit === 'kmh' ? 'mph' : 'kmh';
         this.controls.settings.unit = next;
