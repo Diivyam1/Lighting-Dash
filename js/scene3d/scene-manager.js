@@ -371,6 +371,10 @@
         const targetY = baseGroundY + h;
         const targetZ = pose.z - cosY * dist;
         const blend = Math.min(1, dt * 8.5);
+        if (Math.hypot(targetX-this.camPos.x,targetZ-this.camPos.z)>65) {
+          this.camPos={x:targetX,y:targetY,z:targetZ};
+          this.camLook={x:lookX,y:lookY,z:lookZ};
+        }
         this.camPos.x += (targetX - this.camPos.x) * blend;
         this.camPos.y += (targetY - this.camPos.y) * blend;
         this.camPos.z += (targetZ - this.camPos.z) * blend;

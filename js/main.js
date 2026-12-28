@@ -71,7 +71,7 @@
     try { localStorage.setItem(key, val); } catch (e) { /* ignore */ }
   }
   function bestKey(circuitIndex, modelId) {
-    return 'lightingdash.best.' + trackDefs[circuitIndex].id + '.' + modelId;
+    return 'lightingdash.best.long.' + trackDefs[circuitIndex].id + '.' + modelId;
   }
   function loadBest(circuitIndex, modelId) {
     const raw = storageGet(bestKey(circuitIndex, modelId));
