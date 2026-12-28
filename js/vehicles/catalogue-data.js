@@ -1201,7 +1201,7 @@
     "redistribution": "Allowed under MIT"
   },
   "kawasaki-ninja-zx-10rr-2021": {
-    "glb": "assets/vehicles/sb-kawasaki-ninja-h2r.glb",
+    "glb": "assets/vehicles/sb-kawasaki-zx10rr.glb",
     "lods": [],
     "textures": [],
     "source": "procedural/original (Lighting Dash)",
@@ -1344,7 +1344,7 @@
     "redistribution": "Allowed under MIT"
   },
   "yamaha-m1-2004": {
-    "glb": "assets/vehicles/mg-yamaha-yzrm1.glb",
+    "glb": "assets/vehicles/mg-yamaha-m1-2004.glb",
     "lods": [],
     "textures": [],
     "source": "procedural/original (Lighting Dash)",
