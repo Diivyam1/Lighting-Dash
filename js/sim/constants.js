@@ -81,8 +81,8 @@
     },
 
     /* Rapier3D CDN ES module URL (used when online and WebAssembly is allowed). */
-    RAPIER_CDN_URL: 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/rapier.mjs',
-    THREE_CDN_URL: 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js'
+    RAPIER_CDN_URL: '../../vendor/rapier.mjs',
+    THREE_CDN_URL: '../../vendor/three.module.js'
   };
 
   LD.Sim.CONSTANTS = SIM_CONSTANTS;

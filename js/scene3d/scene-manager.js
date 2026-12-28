@@ -101,7 +101,7 @@
         /* Post-processing pipeline: bloom, SSAO, SMAA, HDR output. */
         try {
           const T = this.THREE;
-          const base = 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm';
+          const base = '../../vendor/addons';
           const [EC, RP, SP, UBP, SSAOP, SMAAP, OP] = await Promise.all([
             import(base + '/postprocessing/EffectComposer.js'),
             import(base + '/postprocessing/RenderPass.js'),
