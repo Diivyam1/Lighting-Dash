@@ -110,7 +110,7 @@
 .audio-row output { text-align: right; color: #7dd3fc; font-variant-numeric: tabular-nums; }
 .audio-checks { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 0; font-size: 13px; }
 .audio-checks label { display: flex; align-items: center; gap: 6px; }
-.audio-profile-label { font-size: 12px; color: #9aa7c7 islands; margin: 8px 0 0; line-height: 1.5; }
+.audio-profile-label { font-size: 12px; color: #9aa7c7; margin: 8px 0 0; line-height: 1.5; }
 .audio-note { font-size: 11px; color: #94a3b8; margin-top: 10px; }
 
 /* ---------- Race modes & progression ---------- */
