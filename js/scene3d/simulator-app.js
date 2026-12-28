@@ -1,0 +1,531 @@
+/* Lighting Dash 3D — main simulator controller tying Phases 3, 4 and 5 together. */
+(function () {
+  'use strict';
+
+  window.LD = window.LD || {};
+  LD.SimApp = LD.SimApp || {};
+
+  const C = LD.Sim.CONSTANTS;
+  const Vehicles = LD.Sim.VEHICLES;
+  const CAM = C.CAMERA_MODE;
+  const CAM_ORDER = [CAM.CHASE, CAM.COCKPIT, CAM.HOOD];
+  const ERS_ORDER = [C.ERS_MODE.HARVEST, C.ERS_MODE.BALANCED, C.ERS_MODE.OVERTAKE];
+
+  const AI_LINEUP = [
+    { name: 'Vega', id: 'thunder-ss', skill: 0.90, latBias: -2.0 },
+    { name: 'Ryu', id: 'neon-r1', skill: 0.93, latBias: 1.8 },
+    { name: 'Nyx', id: 'motogp-gp26', skill: 0.91, latBias: 2.6 },
+    { name: 'Kira', id: 'rally-x', skill: 0.94, latBias: -1.4 },
+    { name: 'Bolt', id: 'apex-rs', skill: 0.92, latBias: 0.2 }
+  ];
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  class SimulatorApp {
+    constructor(opts) {
+      opts = opts || {};
+      this.canvas = opts.canvas || document.getElementById('game3d');
+      this.hudContainer = opts.hudContainer || document.getElementById('hud-3d');
+      this.audio = opts.audio || null;
+      this.onExit = opts.onExit || null;
+      this.onStatus = opts.onStatus || null;
+
+      this.controls = new LD.Sim.InputControls();
+      this.sceneMgr = new LD.Scene3D.SceneManager(this.canvas);
+      this.collisionSys = new LD.Damage.CollisionSystem();
+      this.damageModel = new LD.Damage.DamageModel();
+      this.visualDamage = new LD.Damage.VisualDamage();
+      this.effects = new LD.Damage.EffectsSystem();
+      this.cockpitBuilder = null;
+      this.hud = this.hudContainer ? new LD.Hud.HudRenderer(this.hudContainer, {
+        unit: this.controls.settings.unit,
+        scale: this.controls.settings.hudScale
+      }) : null;
+
+      this.world = new LD.Sim.PhysicsWorld({
+        collisionSystem: this.collisionSys,
+        damageModel: this.damageModel,
+        onImpact: (imp) => this._handleImpact(imp),
+        onTick: (ent, dt) => this._updateProgress(ent, dt)
+      });
+
+      this.active = false;
+      this.paused = false;
+      this.phase = 'idle'; /* idle | countdown | racing | finished */
+      this.trackData = null;
+      this.vehicleId = 'vortex-gt';
+      this.circuitIndex = 0;
+      this.laps = 3;
+      this.raceTime = 0;
+      this.countdown = 0;
+      this.playerEntity = null;
+      this.meshes = new Map();
+      this.cockpitHandle = null;
+      this.lastT = 0;
+      this.rafId = 0;
+      this.lastAudioTime = 0;
+      this.damageStore = {}; /* persists damage per vehicleId so Garage can display & repair */
+
+      this.controls.onAction = (action) => this._handleAction(action);
+      this._bindOverlayUI();
+    }
+
+    async ensureReady() {
+      const threeOk = await this.sceneMgr.init();
+      const rapierOk = await this.world.initRapier();
+      if (threeOk) {
+        this.effects = new LD.Damage.EffectsSystem({
+          THREE: this.sceneMgr.THREE,
+          scene: this.sceneMgr.scene,
+          onCrashAudio: () => {
+            if (this.audio && this.audio.crash) this.audio.crash();
+          }
+        });
+        this.visualDamage = new LD.Damage.VisualDamage({
+          THREE: this.sceneMgr.THREE,
+          onDetach: (desc) => {
+            if (desc && desc.position) {
+              this.effects.emitDebris(desc.position, { x: 0, y: 1, z: 0 }, 6, 8, desc.position.y - 0.3);
+            }
+          }
+        });
+        this.cockpitBuilder = new LD.Cockpit.CockpitBuilder(this.sceneMgr.THREE);
+        this.cockpitBuilder.setUnit(this.controls.settings.unit);
+      }
+      if (this.onStatus) {
+        this.onStatus({ threeOk: threeOk, rapierOk: rapierOk, physicsBackend: this.world.bridge.backendName });
+      }
+      return threeOk;
+    }
+
+    async startRace(circuitIndex, vehicleId) {
+      this.circuitIndex = circuitIndex || 0;
+      this.vehicleId = Vehicles.PROFILES[vehicleId] ? vehicleId : 'vortex-gt';
+
+      const ok = await this.ensureReady();
+      if (!ok) {
+        alert('3D engine (Three.js CDN) could not load offline. Switching to Classic 2D Arcade mode.');
+        if (this.onExit) this.onExit(true);
+        return false;
+      }
+
+      const trackDef = (LD.CONFIG && LD.CONFIG.tracks[this.circuitIndex]) || { id: 'neon-bay', name: 'Neon Bay', theme: 'night', style: 'mixed', seed: 20260401 };
+      this.trackData = LD.Scene3D.Track3D.buildSpline(trackDef);
+      this.sceneMgr.setTrack(this.trackData);
+      this.world.trackQuery = this.trackData.query;
+      this.world.trackLengthM = this.trackData.length;
+
+      /* Clear previous meshes/entities */
+      this.meshes.forEach((m) => this.sceneMgr.scene.remove(m.root));
+      this.meshes.clear();
+      if (this.cockpitHandle && this.cockpitHandle.group && this.cockpitHandle.group.parent) {
+        this.cockpitHandle.group.parent.remove(this.cockpitHandle.group);
+      }
+      this.cockpitHandle = null;
+      this.world.clear();
+      this.effects.clear();
+
+      /* Spawn player on grid slot 5 (back of 6-car pack for exciting overtakes) */
+      const playerSlot = 2;
+      const pSpawn = this.trackData.getSpawnPose(playerSlot, 6);
+      this.playerEntity = this.world.spawnVehicle({
+        id: 'player', name: 'YOU', isPlayer: true, vehicleId: this.vehicleId,
+        x: pSpawn.x, y: pSpawn.y, z: pSpawn.z, yaw: pSpawn.yaw, s: pSpawn.s
+      });
+      /* Restore persisted damage if player didn't repair in Garage yet */
+      if (this.damageStore[this.vehicleId]) {
+        this.playerEntity.damage = this.damageStore[this.vehicleId];
+        this.playerEntity.dyn.damageState = this.playerEntity.damage;
+      }
+
+      /* Spawn 5 AI rivals spanning cars, F1-tier, superbike and MotoGP */
+      let aiIdx = 0;
+      for (let slot = 0; slot < 6; slot++) {
+        if (slot === playerSlot) continue;
+        const ai = AI_LINEUP[aiIdx++];
+        const sp = this.trackData.getSpawnPose(slot, 6);
+        const ent = this.world.spawnVehicle({
+          id: 'ai-' + aiIdx, name: ai.name, isPlayer: false, vehicleId: ai.id,
+          x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw, s: sp.s
+        });
+        ent.aiDef = ai;
+      }
+
+      /* Build 3D vehicle meshes for every entity */
+      this.world.entities.forEach((ent) => {
+        const mesh = LD.Scene3D.VehicleMeshes.build(this.sceneMgr.THREE, ent.profile);
+        if (mesh) {
+          this.sceneMgr.scene.add(mesh.root);
+          this.meshes.set(ent.id, mesh);
+        }
+      });
+
+      /* Build vehicle-specific 3D cockpit attached to player vehicle bodyGroup */
+      if (this.cockpitBuilder && this.meshes.has('player')) {
+        this.cockpitHandle = this.cockpitBuilder.build(this.playerEntity.profile);
+        if (this.cockpitHandle && this.cockpitHandle.group) {
+          this.meshes.get('player').bodyGroup.add(this.cockpitHandle.group);
+          this._applyCameraMode(this.controls.settings.cameraMode);
+        }
+      }
+
+      /* Update HUD mini-map spline */
+      if (this.hud) {
+        this.hud.setUnit(this.controls.settings.unit);
+        this.hud.setScale(this.controls.settings.hudScale);
+        this.hud.setTrack(this.trackData.getMinimapPoints());
+        this.hud.setVisible(true);
+      }
+
+      this.canvas.classList.remove('hidden');
+      const pillBar = document.getElementById('hud-3d-pills');
+      if (pillBar) pillBar.classList.remove('hidden');
+
+      this.phase = 'countdown';
+      this.countdown = 3.0;
+      this.raceTime = 0;
+      this.paused = false;
+      this.active = true;
+      this.lastT = performance.now();
+      this._syncDrawerValues();
+
+      cancelAnimationFrame(this.rafId);
+      this.rafId = requestAnimationFrame((now) => this._loop(now));
+      return true;
+    }
+
+    stop() {
+      this.active = false;
+      this.paused = false;
+      cancelAnimationFrame(this.rafId);
+      this.canvas.classList.add('hidden');
+      if (this.hud) this.hud.setVisible(false);
+      const pillBar = document.getElementById('hud-3d-pills');
+      if (pillBar) pillBar.classList.add('hidden');
+      const drawer = document.getElementById('sim-drawer');
+      if (drawer) drawer.classList.add('hidden');
+      if (this.audio && this.audio.silenceEngine) this.audio.silenceEngine();
+      if (this.playerEntity && this.playerEntity.damage) {
+        this.damageStore[this.vehicleId] = this.playerEntity.damage;
+      }
+    }
+
+    repairVehicle(vehicleId) {
+      const id = vehicleId || this.vehicleId;
+      if (this.playerEntity && this.playerEntity.vehicleId === id) {
+        this.damageModel.repair(this.playerEntity);
+        const mesh = this.meshes.get('player');
+        if (mesh) this.visualDamage.repair(this.playerEntity, mesh);
+        this.damageStore[id] = this.playerEntity.damage;
+      } else {
+        delete this.damageStore[id];
+      }
+      this.updateRepairUI();
+    }
+
+    getDamagePercent(vehicleId) {
+      const id = vehicleId || this.vehicleId;
+      const dmg = (this.playerEntity && this.playerEntity.vehicleId === id)
+        ? this.playerEntity.damage
+        : this.damageStore[id];
+      return dmg ? Math.round(dmg.overall * 100) : 0;
+    }
+
+    updateRepairUI() {
+      const pct = this.getDamagePercent();
+      const badge = document.getElementById('garage-damage-badge');
+      const btn = document.getElementById('garage-repair-btn');
+      if (badge) badge.textContent = pct === 0 ? 'PRISTINE (0%)' : 'DAMAGE: ' + pct + '%';
+      if (btn) btn.disabled = pct === 0;
+    }
+
+    _handleImpact(imp) {
+      if (!imp) return;
+      this.effects.emitImpact(imp);
+    }
+
+    _handleAction(action) {
+      if (!this.active) return;
+      if (action === 'camera') {
+        const idx = CAM_ORDER.indexOf(this.controls.settings.cameraMode);
+        const next = CAM_ORDER[(idx + 1) % CAM_ORDER.length];
+        this._applyCameraMode(next);
+      } else if (action === 'ersMode') {
+        const idx = ERS_ORDER.indexOf(this.controls.settings.ersMode);
+        this.controls.settings.ersMode = ERS_ORDER[(idx + 1) % ERS_ORDER.length];
+        this.controls.saveSettings();
+      } else if (action === 'repair') {
+        this.repairVehicle(this.vehicleId);
+      } else if (action === 'pause') {
+        this.paused = !this.paused;
+        const p = document.getElementById('pause');
+        if (p) p.classList.toggle('hidden', !this.paused);
+      } else if (action === 'mute' && this.audio) {
+        this.audio.setMuted(!this.audio.muted);
+      }
+    }
+
+    _applyCameraMode(mode) {
+      this.controls.settings.cameraMode = mode;
+      this.controls.saveSettings();
+      this.sceneMgr.setCameraMode(mode);
+      const isCockpit = mode === CAM.COCKPIT;
+      if (this.cockpitHandle && this.cockpitHandle.group) {
+        this.cockpitHandle.group.visible = isCockpit;
+      }
+      const pMesh = this.meshes.get('player');
+      if (pMesh && pMesh.bodyGroup) {
+        /* Keep chassis/mirrors subtle while sitting inside cockpit */
+        pMesh.bodyGroup.visible = true;
+      }
+      const camBtn = document.getElementById('cam-toggle-btn');
+      if (camBtn) camBtn.textContent = 'CAM: ' + mode.toUpperCase();
+    }
+
+    _controlsFor(entity, dt) {
+      if (entity.isPlayer) {
+        if (this.phase === 'countdown') {
+          const inp = this.controls.sample(dt);
+          return Object.assign({}, inp, { brake: 1.0, handbrake: true, steer: 0 });
+        }
+        return this.controls.sample(dt);
+      }
+      /* AI driver: follows look-ahead point along spline with corner braking & lane bias */
+      const ai = entity.aiDef || { skill: 0.9, latBias: 0 };
+      const nearest = this.trackData.findNearest(entity.body.position.x, entity.body.position.z);
+      const lookIdx = (nearest.index + 6) % this.trackData.count;
+      const farIdx = (nearest.index + 14) % this.trackData.count;
+      const targetSp = this.trackData.samples[lookIdx];
+      const farSp = this.trackData.samples[farIdx];
+      const tx = targetSp.x + targetSp.nx * ai.latBias;
+      const tz = targetSp.z + targetSp.nz * ai.latBias;
+      const desiredYaw = Math.atan2(tx - entity.body.position.x, tz - entity.body.position.z);
+      let yawErr = desiredYaw - entity.body.yaw;
+      while (yawErr > Math.PI) yawErr -= Math.PI * 2;
+      while (yawErr < -Math.PI) yawErr += Math.PI * 2;
+
+      const curve = Math.abs(targetSp.curvature) + Math.abs(farSp.curvature) * 0.7;
+      const targetSpeed = clamp((entity.profile.theoreticalTopMs * ai.skill) / (1 + curve * 2.2), 18, entity.profile.theoreticalTopMs * 0.94);
+      const speed = Math.abs(entity.dyn.forwardSpeedMs || 0);
+      return {
+        throttle: speed < targetSpeed ? 0.92 : 0.15,
+        brake: speed > targetSpeed + 6 ? 0.75 : 0.0,
+        steer: clamp(yawErr * 2.2, -1, 1),
+        absEnabled: true,
+        tcEnabled: true,
+        ruleset: C.RULESET.SIMULATOR
+      };
+    }
+
+    _updateProgress(entity, dt) {
+      const n = this.trackData.findNearest(entity.body.position.x, entity.body.position.z);
+      const prevS = entity.progress.s;
+      const currS = n.s;
+      const L = this.trackData.length;
+      let ds = currS - prevS;
+      if (ds < -L * 0.5) ds += L;
+      if (ds > L * 0.5) ds -= L;
+      entity.progress.s = currS;
+      if (this.phase === 'racing') {
+        entity.progress.dist += Math.max(-5, ds);
+        const newLap = Math.floor(Math.max(0, entity.progress.dist) / L);
+        if (newLap > entity.progress.lap) {
+          const lapTime = this.raceTime - entity.progress.lapStart;
+          if (entity.progress.lap >= 0 && lapTime > 5) {
+            entity.progress.lastLap = lapTime;
+            if (entity.progress.bestLap == null || lapTime < entity.progress.bestLap) {
+              entity.progress.bestLap = lapTime;
+            }
+          }
+          entity.progress.lapStart = this.raceTime;
+          entity.progress.lap = newLap;
+          if (newLap >= this.laps && !entity.progress.finished) {
+            entity.progress.finished = true;
+            entity.progress.finishTime = this.raceTime;
+            if (entity.isPlayer) this.phase = 'finished';
+          }
+        }
+      }
+      /* Emit skid marks from wheels with high slip */
+      if (!entity.isBike) {
+        const pose = entity.currPose;
+        const sinY = Math.sin(pose.yaw), cosY = Math.cos(pose.yaw);
+        for (let i = 0; i < entity.dyn.wheels.length; i++) {
+          const w = entity.dyn.wheels[i];
+          if (w.skidIntensity > 0.35 && w.grounded) {
+            const wx = pose.x + cosY * w.localX + sinY * w.localZ;
+            const wz = pose.z - sinY * w.localX + cosY * w.localZ;
+            this.effects.emitSkidMark(entity.id + '-' + w.id, wx, n.y + 0.03, wz, pose.yaw, w.skidIntensity);
+          }
+        }
+      }
+    }
+
+    _loop(now) {
+      if (!this.active) return;
+      this.rafId = requestAnimationFrame((t) => this._loop(t));
+      const frameDt = clamp((now - this.lastT) / 1000, 0.001, C.MAX_FRAME_DT);
+      this.lastT = now;
+
+      if (!this.paused) {
+        if (this.phase === 'countdown') {
+          this.countdown -= frameDt;
+          if (this.countdown <= 0) {
+            this.phase = 'racing';
+            if (this.audio && this.audio.beep) this.audio.beep(880, 0.25, 'square', 0.16);
+          }
+        } else if (this.phase === 'racing') {
+          this.raceTime += frameDt;
+        }
+
+        const stepInfo = this.world.advance(frameDt, (ent, dt) => this._controlsFor(ent, dt));
+
+        /* Update all 3D vehicle meshes & visual damage */
+        this.world.entities.forEach((ent) => {
+          const pose = this.world.getInterpolatedPose(ent, stepInfo.alpha);
+          const mesh = this.meshes.get(ent.id);
+          if (mesh) {
+            LD.Scene3D.VehicleMeshes.updateMesh(mesh, pose, ent);
+            this.visualDamage.update(ent, mesh, frameDt);
+          }
+        });
+
+        /* Update effects, camera shake, audio & telemetry */
+        const shakeOff = this.effects.getOffset(frameDt);
+        this.effects.update(frameDt, this.sceneMgr.camera);
+        const pPose = this.world.getInterpolatedPose(this.playerEntity, stepInfo.alpha);
+        this.sceneMgr.updateCamera(this.playerEntity, pPose, shakeOff, frameDt);
+
+        /* Compute standings & opponent deltas */
+        const sorted = this.world.entities.slice().sort((a, b) => b.progress.dist - a.progress.dist);
+        const playerPos = sorted.indexOf(this.playerEntity) + 1;
+        const speedRef = Math.max(20, this.playerEntity.dyn.speedMs || 25);
+        const raceState = {
+          phase: this.phase,
+          countdown: Math.max(0, Math.ceil(this.countdown)),
+          lap: Math.min(this.laps, this.playerEntity.progress.lap + 1),
+          totalLaps: this.laps,
+          position: playerPos,
+          totalRacers: sorted.length,
+          time: this.raceTime,
+          bestLap: this.playerEntity.progress.bestLap,
+          lastLap: this.playerEntity.progress.lastLap,
+          ruleset: this.controls.settings.ruleset,
+          manualTransmission: this.controls.settings.manualTransmission,
+          cameraMode: this.controls.settings.cameraMode,
+          physicsBackend: this.world.bridge.backendName,
+          playerXZ: { x: pPose.x, z: pPose.z, yaw: pPose.yaw },
+          opponents: sorted.map((ent, idx) => ({
+            pos: idx + 1,
+            name: ent.name,
+            isPlayer: ent.isPlayer,
+            color: ent.profile.colors.body,
+            x: ent.currPose.x,
+            z: ent.currPose.z,
+            gapSec: (this.playerEntity.progress.dist - ent.progress.dist) / speedRef
+          }))
+        };
+
+        const telemetry = this.world.getTelemetry(this.playerEntity, raceState);
+
+        if (this.cockpitHandle && this.cockpitHandle.group && this.cockpitHandle.group.visible) {
+          this.cockpitHandle.update(telemetry, frameDt);
+        }
+        if (this.hud) this.hud.update(telemetry);
+
+        if (this.audio && this.audio.setEngine && this.phase !== 'finished') {
+          this.audio.setEngine(telemetry.rpmFrac, this.controls.throttleVal > 0.1, telemetry.offroad, telemetry.nitroActive);
+        }
+      }
+
+      this.sceneMgr.render();
+    }
+
+    _bindOverlayUI() {
+      const bind = (id, ev, fn) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener(ev, fn);
+      };
+      bind('cam-toggle-btn', 'click', () => this._handleAction('camera'));
+      bind('sim-unit-btn', 'click', () => {
+        const next = this.controls.settings.unit === 'kmh' ? 'mph' : 'kmh';
+        this.controls.settings.unit = next;
+        this.controls.saveSettings();
+        if (this.hud) this.hud.setUnit(next);
+        if (this.cockpitBuilder) this.cockpitBuilder.setUnit(next);
+        if (this.cockpitHandle) this.cockpitHandle.setUnit(next);
+        this._syncDrawerValues();
+      });
+      bind('sim-drawer-btn', 'click', () => {
+        const d = document.getElementById('sim-drawer');
+        if (d) d.classList.toggle('hidden');
+      });
+      bind('sim-close-btn', 'click', () => {
+        const d = document.getElementById('sim-drawer');
+        if (d) d.classList.add('hidden');
+      });
+      bind('sim-repair-btn', 'click', () => this.repairVehicle(this.vehicleId));
+      bind('sim-exit-btn', 'click', () => {
+        this.stop();
+        if (this.onExit) this.onExit(false);
+      });
+      bind('sim-ruleset', 'change', (e) => {
+        this.controls.settings.ruleset = e.target.value;
+        this.controls.saveSettings();
+      });
+      bind('sim-transmission', 'change', (e) => {
+        this.controls.settings.manualTransmission = e.target.value === 'manual';
+        this.controls.saveSettings();
+      });
+      bind('sim-abs', 'change', (e) => {
+        this.controls.settings.absEnabled = e.target.checked;
+        this.controls.saveSettings();
+      });
+      bind('sim-tc', 'change', (e) => {
+        this.controls.settings.tcEnabled = e.target.checked;
+        this.controls.saveSettings();
+      });
+      bind('sim-hud-scale', 'input', (e) => {
+        const v = Number(e.target.value);
+        this.controls.settings.hudScale = v;
+        this.controls.saveSettings();
+        if (this.hud) this.hud.setScale(v);
+        const lbl = document.getElementById('sim-hud-scale-val');
+        if (lbl) lbl.textContent = v.toFixed(2) + 'x';
+      });
+      bind('sim-steer-sens', 'input', (e) => {
+        this.controls.settings.steerSensitivity = Number(e.target.value);
+        this.controls.saveSettings();
+      });
+      bind('sim-steer-dz', 'input', (e) => {
+        this.controls.settings.steerDeadzone = Number(e.target.value);
+        this.controls.saveSettings();
+      });
+      bind('sim-reset-keys', 'click', () => {
+        this.controls.resetBindings();
+        this._syncDrawerValues();
+      });
+    }
+
+    _syncDrawerValues() {
+      const s = this.controls.settings;
+      const set = (id, prop, val) => {
+        const el = document.getElementById(id);
+        if (el) el[prop] = val;
+      };
+      set('sim-ruleset', 'value', s.ruleset);
+      set('sim-transmission', 'value', s.manualTransmission ? 'manual' : 'auto');
+      set('sim-abs', 'checked', s.absEnabled);
+      set('sim-tc', 'checked', s.tcEnabled);
+      set('sim-hud-scale', 'value', s.hudScale);
+      set('sim-hud-scale-val', 'textContent', s.hudScale.toFixed(2) + 'x');
+      set('sim-steer-sens', 'value', s.steerSensitivity);
+      set('sim-steer-dz', 'value', s.steerDeadzone);
+      set('sim-unit-btn', 'textContent', 'UNIT: ' + s.unit.toUpperCase());
+      set('cam-toggle-btn', 'textContent', 'CAM: ' + s.cameraMode.toUpperCase());
+      set('sim-backend-badge', 'textContent', 'PHYSICS: ' + this.world.bridge.backendName.toUpperCase());
+    }
+  }
+
+  LD.SimApp.SimulatorApp = SimulatorApp;
+})();
