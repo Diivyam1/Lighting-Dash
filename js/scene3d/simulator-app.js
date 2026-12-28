@@ -129,7 +129,7 @@
       this.effects.clear();
 
       /* Spawn player on grid slot 5 (back of 6-car pack for exciting overtakes) */
-      const playerSlot = 2;
+      const playerSlot = 5;
       const pSpawn = this.trackData.getSpawnPose(playerSlot, 6);
       this.playerEntity = this.world.spawnVehicle({
         id: 'player', name: 'YOU', isPlayer: true, vehicleId: this.vehicleId,
@@ -141,7 +141,7 @@
         this.playerEntity.dyn.damageState = this.playerEntity.damage;
       }
 
-      /* Spawn 5 AI rivals spanning cars, F1-tier, superbike and MotoGP */
+      /* Match rivals to the selected class */
       let aiIdx = 0;
       for (let slot = 0; slot < 6; slot++) {
         if (slot === playerSlot) continue;
@@ -154,6 +154,9 @@
         });
         ent.aiDef = ai;
       }
+
+      // Measure all cars from the same timing line, including the grid offset.
+      for (const e of this.world.entities) e.progress.dist = e.progress.s - this.trackData.length;
 
       /* Build 3D vehicle meshes for every entity */
       await Promise.all(this.world.entities.map(async ent => {
@@ -420,7 +423,7 @@
         });
 
         /* Compute standings & opponent deltas */
-        const sorted = this.world.entities.slice().sort((a, b) => b.progress.dist - a.progress.dist);
+        const sorted = this.world.entities.slice().sort((a, b) => b.progress.dist - a.progress.dist || Number(a.isPlayer) - Number(b.isPlayer));
         const playerPos = sorted.indexOf(this.playerEntity) + 1;
         const speedRef = Math.max(20, this.playerEntity.dyn.speedMs || 25);
         const raceState = {
@@ -437,14 +440,13 @@
           manualTransmission: this.controls.settings.manualTransmission,
           cameraMode: this.controls.settings.cameraMode,
           physicsBackend: this.world.bridge.backendName,
-          playerXZ: { x: pPose.x, z: pPose.z, yaw: pPose.yaw },
+          playerPosXZ: { x: pPose.x, z: pPose.z, yaw: pPose.yaw },
           opponents: sorted.map((ent, idx) => ({
-            pos: idx + 1,
+            position: idx + 1,
             name: ent.name,
             isPlayer: ent.isPlayer,
             color: ent.profile.colors.body,
-            x: ent.currPose.x,
-            z: ent.currPose.z,
+            posXZ: { x: ent.currPose.x, z: ent.currPose.z },
             gapSec: (sorted[0].progress.dist - ent.progress.dist) / speedRef
           }))
         };
