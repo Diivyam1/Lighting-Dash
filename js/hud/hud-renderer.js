@@ -558,7 +558,7 @@
         this.refs.leanNeedle.setAttribute('y2', ny.toFixed(1));
         const extreme = Math.abs(lean) > maxLean * 0.86;
         this.refs.leanNeedle.setAttribute('stroke', extreme ? '#ef4444' : '#ffffff');
-        this.refs.leanVal.textContent = (lean < 0 ? 'L ' : (lean > 0 ? 'R ' : '')) + Math.abs(Math.round(lean)) + '°';
+        this.refs.leanVal.textContent = (Math.round(lean) < 0 ? 'L ' : (Math.round(lean) > 0 ? 'R ' : '')) + Math.abs(Math.round(lean)) + '°';
         this.refs.leanWidget.classList.toggle('extreme', extreme);
         const whl = telemetry.wheelieDeg || 0;
         this.refs.wheelieVal.classList.toggle('hidden', whl <= 1.2);
