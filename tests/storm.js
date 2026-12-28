@@ -15,7 +15,10 @@ assert.equal(new Set(models.map(v=>v.asset.glb)).size,40);
 for (const category of ['f1','hypercar','superbike','motogp']) {
   assert.equal(models.filter(v=>v.category===category).length,10);
 }
+const manifest=JSON.parse(fs.readFileSync('data/vehicles/assets.manifest.json')).assets;
+assert.equal(manifest.length,40);
 for (const v of models) {
+  assert.equal(manifest.find(a=>a.vehicleId===v.id).expectedGlb,v.asset.glb);
   const profile=LD.Sim.VEHICLES.get(v.id);
   assert.equal(profile.id,v.id);
   assert.equal(profile.engine.gearRatios.length,v.specs.gears);

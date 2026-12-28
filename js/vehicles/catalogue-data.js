@@ -676,7 +676,7 @@
  },
  {
   "category": "superbike",
-  "name": "Kawasaki ZX-10RR",
+  "name": "Kawasaki Ninja ZX-10RR",
   "make": "Kawasaki",
   "model": "Ninja ZX-10RR",
   "year": 2021,
@@ -1476,7 +1476,7 @@
     entries.forEach(function (entry) {
       const ov = ASSET_OVERRIDES[entry.id];
       if (ov) {
-        entry.asset = Object.assign({}, entry.asset, ov, { status: 'available', placeholder: false });
+        entry.asset = Object.assign({}, entry.asset, ov, { expectedGlb: ov.glb, status: 'available', placeholder: false });
         entry.status = 'available';
         entry.statusNote = 'Verified asset recorded: ' + ov.license + ' (' + ov.creator + ').';
       }

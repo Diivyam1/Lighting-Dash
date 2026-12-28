@@ -103,7 +103,7 @@ const RAW = [
   { category: 'superbike', name: 'Aprilia RSV4 Factory', make: 'Aprilia', model: 'RSV4 Factory', year: 2021, engineType: '1099 cc 65-degree V4', powerHp: 217, torqueNm: 125, topSpeedKmh: 305, zeroTo100: 3.1, weightKg: 202, drive: 'RWD', gears: 6, cc: 1099, notes: 'Öhlins semi-active suspension, winglets.' },
   { category: 'superbike', name: 'Honda CBR1000RR-R Fireblade SP', make: 'Honda', model: 'CBR1000RR-R Fireblade SP', year: 2020, engineType: '1000 cc inline-four', powerHp: 214, torqueNm: 113, topSpeedKmh: 299, zeroTo100: 3.1, weightKg: 201, drive: 'RWD', gears: 6, cc: 1000, notes: 'MotoGP-inspired aero, titanium con-rods.' },
   { category: 'superbike', name: 'Yamaha YZF-R1M', make: 'Yamaha', model: 'YZF-R1M', year: 2022, engineType: '998 cc crossplane inline-four', powerHp: 197, torqueNm: 113, topSpeedKmh: 299, zeroTo100: 3.1, weightKg: 202, drive: 'RWD', gears: 6, cc: 998, notes: 'Öhlins electronic race suspension, carbon fairing.' },
-  { category: 'superbike', name: 'Kawasaki ZX-10RR', make: 'Kawasaki', model: 'Ninja ZX-10RR', year: 2021, engineType: '998 cc inline-four', powerHp: 201, torqueNm: 113, topSpeedKmh: 299, zeroTo100: 3.1, weightKg: 207, drive: 'RWD', gears: 6, cc: 998, notes: 'WorldSBK homologation model, race ECU.' },
+  { category: 'superbike', name: 'Kawasaki Ninja ZX-10RR', make: 'Kawasaki', model: 'Ninja ZX-10RR', year: 2021, engineType: '998 cc inline-four', powerHp: 201, torqueNm: 113, topSpeedKmh: 299, zeroTo100: 3.1, weightKg: 207, drive: 'RWD', gears: 6, cc: 998, notes: 'WorldSBK homologation model, race ECU.' },
   { category: 'superbike', name: 'Ducati Panigale V4 S', make: 'Ducati', model: 'Panigale V4 S', year: 2022, engineType: '1103 cc Desmosedici Stradale V4', powerHp: 215, torqueNm: 124, topSpeedKmh: 300, zeroTo100: 3.0, weightKg: 195, drive: 'RWD', gears: 6, cc: 1103, notes: 'Öhlins NPX fork and TTX36 shock.' },
   { category: 'superbike', name: 'Suzuki Hayabusa', make: 'Suzuki', model: 'Hayabusa', year: 2021, engineType: '1340 cc inline-four', powerHp: 187, torqueNm: 150, topSpeedKmh: 299, zeroTo100: 3.2, weightKg: 264, drive: 'RWD', gears: 6, cc: 1340, notes: 'Third-generation Hayabusa, electronically limited top speed.' },
   { category: 'superbike', name: 'MV Agusta F4 RC', make: 'MV Agusta', model: 'F4 RC', year: 2017, engineType: '998 cc inline-four', powerHp: 205, torqueNm: 115, topSpeedKmh: 302, zeroTo100: 3.1, weightKg: 183, drive: 'RWD', gears: 6, cc: 998, notes: 'Reparto Corse limited edition with race kit.' },
@@ -695,7 +695,7 @@ function main() {
   entries.forEach(function (entry) {
     const ov = ASSET_OVERRIDES[entry.id];
     if (ov) {
-      entry.asset = Object.assign({}, entry.asset, ov, { status: 'available', placeholder: false });
+      entry.asset = Object.assign({}, entry.asset, ov, { expectedGlb: ov.glb, status: 'available', placeholder: false });
       entry.status = 'available';
       entry.statusNote = 'Verified asset recorded: ' + ov.license + ' (' + ov.creator + ').';
     }
@@ -765,7 +765,7 @@ function main() {
     '  const CAMERAS = ' + JSON.stringify(CAMERAS, null, 1) + ';\n' +
     '  const CATEGORY_META = ' + JSON.stringify(CATEGORY_META, null, 1) + ';\n' +
     '  const RAW = ' + JSON.stringify(RAW, null, 1) + ';\n' +
-    '  const ASSET_OVERRIDES = ' + JSON.stringify(ASSET_OVERRIDES, null, 1) + ';\n' +
+    '  const ASSET_OVERRIDES = ' + JSON.stringify(ASSET_OVERRIDES, null, 2) + ';\n' +
     '  const audioProfileFor = ' + audioProfileFor.toString() + ';\n' +
     '  const physicsProfileFor = ' + physicsProfileFor.toString() + ';\n' +
     '  const slug = ' + slug.toString() + ';\n' +
@@ -775,7 +775,7 @@ function main() {
     '    entries.forEach(function (entry) {\n' +
     '      const ov = ASSET_OVERRIDES[entry.id];\n' +
     '      if (ov) {\n' +
-    '        entry.asset = Object.assign({}, entry.asset, ov, { status: \'available\', placeholder: false });\n' +
+    '        entry.asset = Object.assign({}, entry.asset, ov, { expectedGlb: ov.glb, status: \'available\', placeholder: false });\n' +
     '        entry.status = \'available\';\n' +
     '        entry.statusNote = \'Verified asset recorded: \' + ov.license + \' (\' + ov.creator + \').\';\n' +
     '      }\n' +
@@ -796,7 +796,7 @@ function main() {
 
   const written = [
     ['js/vehicles/catalogue-data.js', js],
-    ['data/vehicles/catalogue.json', JSON.stringify(catalogue) + '\n'],
+    ['data/vehicles/catalogue.json', JSON.stringify(catalogue, null, 2) + '\n'],
     ['data/vehicles/assets.manifest.json', JSON.stringify(manifest, null, 2) + '\n']
   ];
   written.forEach(function (pair) {

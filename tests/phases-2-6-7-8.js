@@ -36,7 +36,7 @@
   const EXPECTED = [
     'McLaren MCL39', 'Ferrari SF-25', 'Red Bull RB21', 'Mercedes W16', 'Aston Martin AMR25', 'Alpine A525', 'Williams FW47', 'Haas VF-25', 'Racing Bulls VCARB 02', 'Sauber C45',
     'Ferrari SF90 Stradale', 'Lamborghini Revuelto', 'McLaren 750S', 'Bugatti Chiron Super Sport', 'Koenigsegg Jesko Absolut', 'Rimac Nevera', 'Mercedes-AMG One', 'Aston Martin Valkyrie', 'Porsche 911 GT2 RS', 'Ford GT',
-    'Ducati Panigale V4 R', 'BMW M 1000 RR', 'Kawasaki Ninja H2R', 'Aprilia RSV4 Factory', 'Honda CBR1000RR-R Fireblade SP', 'Yamaha YZF-R1M', 'Kawasaki ZX-10RR', 'Ducati Panigale V4 S', 'Suzuki Hayabusa', 'MV Agusta F4 RC',
+    'Ducati Panigale V4 R', 'BMW M 1000 RR', 'Kawasaki Ninja H2R', 'Aprilia RSV4 Factory', 'Honda CBR1000RR-R Fireblade SP', 'Yamaha YZF-R1M', 'Kawasaki Ninja ZX-10RR', 'Ducati Panigale V4 S', 'Suzuki Hayabusa', 'MV Agusta F4 RC',
     'Ducati Desmosedici GP25', 'Ducati Desmosedici GP24', 'Yamaha YZR-M1', 'Honda RC213V', 'KTM RC16', 'Aprilia RS-GP', 'Suzuki GSX-RR', 'Honda RC211V', 'Ducati GP7', 'Yamaha M1 (2004)'
   ];
 
@@ -67,8 +67,10 @@
     'Nevera=' + nevera.audio.profileId + ', SF90=' + R.findByName('Ferrari SF90 Stradale').audio.profileId + ', MCL39=' + f1.audio.profileId + ', GP25=' + R.findByName('Ducati Desmosedici GP25').audio.profileId);
 
   const status = R.assetStatus('mclaren-mcl39-2025');
-  record('Phase 2', 'Missing assets clearly reported, placeholders labelled, licence fields honest',
-    summary.total === 40 && summary.available === 0 && summary.placeholder === 40 && status.available === false && status.placeholder === true && status.license == null && status.licenseVerified === false,
+  record('Phase 2', '40 unique model paths and explicit missing entry status',
+    summary.total === 40 && summary.available === 40 && summary.placeholder === 0 &&
+    new Set(all.map(v=>v.asset.glb)).size === 40 && status.available && !!status.source &&
+    !R.assetStatus('unknown-id').available,
     R.report());
 
   const shapes = LD.VehiclePreview.SHAPES;
@@ -375,8 +377,8 @@
     const man = pair[1];
     record('Phase 2', 'Generated JSON registry and asset manifest are consistent with browser data',
       !!cat && !!man && cat.vehicles.length === 40 && man.assets.length === 40 &&
-      man.assets.every(function (a) { return a.present === false && a.status === 'unavailable'; }) &&
-      cat.vehicles.every(function (v, i) { return man.assets[i].vehicleId === v.id; }),
+      man.assets.every(function (a) { return a.present && a.status === 'available'; }) &&
+      cat.vehicles.every(function (v, i) { return man.assets[i].vehicleId === v.id && man.assets[i].expectedGlb === v.asset.glb && v.asset.glb === all[i].asset.glb; }),
       cat && man ? ('catalogue=' + cat.vehicles.length + ', manifest=' + man.assets.length + ', available assets=' + man.assets.filter(function (a) { return a.present; }).length) : 'JSON fetch failed');
   }).then(function () {
     return new Promise(function (resolve) { setTimeout(resolve, 700); });
