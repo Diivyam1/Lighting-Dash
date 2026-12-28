@@ -144,7 +144,8 @@
       let aiIdx = 0;
       for (let slot = 0; slot < 6; slot++) {
         if (slot === playerSlot) continue;
-        const ai = AI_LINEUP[aiIdx++];
+        const ai = {...AI_LINEUP[aiIdx], id: LD.Fleet.rival(aiIdx).id};
+        aiIdx++;
         const sp = this.trackData.getSpawnPose(slot, 6);
         const ent = this.world.spawnVehicle({
           id: 'ai-' + aiIdx, name: ai.name, isPlayer: false, vehicleId: ai.id,

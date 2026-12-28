@@ -114,7 +114,7 @@
           const el = document.getElementById(id);
           if (el) el.classList.add('hidden');
         });
-        simApp.startRace(getSelectedCircuit(), getSelectedVehicle());
+        LD.SimBridge.launch({ circuitIndex:getSelectedCircuit() });
       });
     }
 

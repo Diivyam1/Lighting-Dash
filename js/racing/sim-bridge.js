@@ -21,6 +21,7 @@
   function simApp() { return LD.simApp || null; }
 
   function selectedVehicle() {
+    if (LD.Fleet) return LD.Fleet.current.id;
     const card = document.querySelector('#garage-cards .model-card.selected');
     if (card && card.dataset.model) return card.dataset.model;
     const label = $('home-machine');
@@ -76,7 +77,7 @@
   /* Recolours the player mesh when a cosmetic paint is equipped. */
   function applyPaint(mesh, oldColors, newColors) {
     if (!mesh || !mesh.root || !oldColors || !newColors) return;
-    const THREEColor = (mesh.root.material && mesh.root.material.color && mesh.root.material.color.constructor) || null;
+    const THREEColor = true;
     const oldHex = new Set();
     ['body', 'dark', 'accent'].forEach(function (k) {
       if (oldColors[k]) oldHex.add(String(oldColors[k]).toLowerCase().replace('#', ''));
