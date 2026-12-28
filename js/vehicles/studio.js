@@ -28,7 +28,10 @@
     }
     try {
       const next = await LD.GarageModel.load(T,id);
-      if (id !== activeId) return;
+      if (id !== activeId) {
+        next.root.traverse(o=>{if(o.isMesh)o.material.dispose();});
+        return;
+      }
       handle = next;
       const bounds = new T.Box3().setFromObject(handle.root);
       const size = bounds.getSize(new T.Vector3());
@@ -37,6 +40,7 @@
       rig.add(handle.root);
       $('studio-status').textContent = '';
     } catch (e) {
+      if (id !== activeId) return;
       $('studio-status').textContent = 'Preview unavailable';
       console.warn(e);
     }
@@ -87,7 +91,13 @@
     console.warn(e);return;
   }
   mount.onpointerdown=e=>{mount.setPointerCapture(e.pointerId);drag=e.clientX;};
-  mount.onpointermove=e=>{if(drag==null)return;yaw+=(e.clientX-drag)*.011;drag=e.clientX;};
+  mount.onpointermove=e=>{
+    if(drag==null)return;
+    const delta=(e.clientX-drag)*.011;
+    if(LD.GarageView) $('garage-stage').dispatchEvent(new CustomEvent('spinmodel',{detail:delta}));
+    else yaw+=delta;
+    drag=e.clientX;
+  };
   mount.onlostpointercapture=()=>{drag=null;};
   function frame(now) {
     requestAnimationFrame(frame);

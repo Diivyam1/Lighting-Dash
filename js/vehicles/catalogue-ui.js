@@ -1,6 +1,4 @@
-/* Lighting Dash — Phase 2 catalogue screen: browse all 40 exact vehicles,
- * inspect the labelled placeholder from any angle and read the honest asset
- * and licence record for each model. */
+/* Garage filters, persistent selection and turntable controls. */
 (function () {
   'use strict';
 
@@ -43,6 +41,7 @@
   function renderDetails(v) {
     const s = v.specs || {};
     const a = R.assetStatus(v.id);
+    ui.assetMsg.className = 'cat-asset-msg';
     ui.name.textContent = v.name;
     ui.meta.textContent = v.categoryLabel + ' · ' + v.modelYear + ' · ' + v.make;
     const rows = [
@@ -67,7 +66,7 @@
       : 'ASSET UNAVAILABLE · PLACEHOLDER PREVIEW ONLY';
     ui.assetMsg.textContent = a.message;
     ui.assetRecord.innerHTML =
-      '<div><span>Expected GLB path</span><b>' + esc(a.expectedGlb) + '</b></div>' +
+      '<div><span>Model file</span><b>' + esc(a.glb || a.expectedGlb) + '</b></div>' +
       '<div><span>Source</span><b>' + esc(a.source || 'Not supplied') + '</b></div>' +
       '<div><span>Creator</span><b>' + esc(a.creator || 'Not supplied') + '</b></div>' +
       '<div><span>Licence</span><b>' + esc(a.license || 'Not supplied') + '</b></div>' +
@@ -194,15 +193,26 @@
     const pDn = el('cat-pitch-down');
     if (pDn) pDn.addEventListener('click', function () { pitch = Math.max(-0.35, pitch - 0.16); });
     const autoBtn = el('cat-auto-btn');
+    const syncSpin = () => {
+      if(autoBtn) autoBtn.textContent = autoRotate ? 'AUTO ROTATE: ON' : 'AUTO ROTATE: OFF';
+    };
+    syncSpin();
+    for (const btn of [rotL,rotR]) btn?.addEventListener('click',syncSpin);
+    el('garage-stage').addEventListener('spinmodel',e=>{
+      autoRotate=false;
+      yaw += e.detail;
+      syncSpin();
+    });
     if (autoBtn) autoBtn.addEventListener('click', function () {
       autoRotate = !autoRotate;
-      autoBtn.textContent = autoRotate ? 'AUTO ROTATE: ON' : 'AUTO ROTATE: OFF';
+      syncSpin();
     });
     const loadBtn = el('cat-load-btn');
     if (loadBtn) loadBtn.addEventListener('click', function () {
       const id = selectedId;
       ui.assetMsg.textContent = 'Loading asset for ' + R.get(id).name + '…';
       R.loadAsset(id).then(function (res) {
+        if (id!==selectedId) return;
         ui.assetMsg.textContent = (res.ok ? 'LOADED · ' : 'MISSING ASSET · ') + res.message;
         ui.assetMsg.className = 'cat-asset-msg ' + (res.ok ? 'ok' : 'warn');
       });
