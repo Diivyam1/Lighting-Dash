@@ -97,6 +97,44 @@
 
         this.resize();
         window.addEventListener('resize', this._resizeHandler);
+
+        /* Post-processing pipeline: bloom, SSAO, SMAA, HDR output. */
+        try {
+          const T = this.THREE;
+          const base = 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm';
+          const [EC, RP, SP, UBP, SSAOP, SMAAP, OP] = await Promise.all([
+            import(base + '/postprocessing/EffectComposer.js'),
+            import(base + '/postprocessing/RenderPass.js'),
+            import(base + '/postprocessing/ShaderPass.js'),
+            import(base + '/postprocessing/UnrealBloomPass.js'),
+            import(base + '/postprocessing/SSAOPass.js'),
+            import(base + '/postprocessing/SMAAPass.js'),
+            import(base + '/postprocessing/OutputPass.js'),
+          ]);
+          this.composer = new EC.EffectComposer(this.renderer);
+          this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
+          if (quality.shadows) {
+            const ssao = new SSAOP.SSAOPass(this.scene, this.camera, window.innerWidth, window.innerHeight);
+            ssao.kernelRadius = 8;
+            ssao.minDistance = 0.005;
+            ssao.maxDistance = 0.1;
+            this.composer.addPass(ssao);
+            this.ssao = ssao;
+          }
+          const bloom = new UBP.UnrealBloomPass(
+            new T.Vector2(window.innerWidth, window.innerHeight), 0.5, 0.4, 0.85
+          );
+          this.composer.addPass(bloom);
+          this.bloom = bloom;
+          const smaa = new SMAAP.SMAAPass(window.innerWidth, window.innerHeight);
+          this.composer.addPass(smaa);
+          this.composer.addPass(new OP.OutputPass());
+          this._hasComposer = true;
+        } catch (e) {
+          this._hasComposer = false;
+          this._postError = e && e.message ? e.message : String(e);
+        }
+
         this.ready = true;
         this._prefs = prefs;
         return true;
@@ -168,6 +206,9 @@
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
+      if (this.composer) this.composer.setSize(w, h);
+      if (this.bloom) this.bloom.resolution.set(w, h);
+      if (this.ssao) this.ssao.setSize(w, h);
       this.effectivePixelRatio = pr;
     }
 
@@ -346,7 +387,11 @@
 
     render() {
       if (!this.ready) return;
-      this.renderer.render(this.scene, this.camera);
+      if (this._hasComposer && this.composer) {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
       /* Lightweight rolling frame-time statistics for the performance overlay. */
       const now = performance.now();
       if (this._perf.last) {
