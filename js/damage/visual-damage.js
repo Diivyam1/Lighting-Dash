@@ -311,6 +311,8 @@
         if (fallen) {
           const side = (entity.dyn && entity.dyn.fallSide) ? entity.dyn.fallSide : 1;
           meshHandle.root.rotation.z = side * 1.28;
+        } else {
+          meshHandle.root.rotation.z = 0;
         }
       }
 
