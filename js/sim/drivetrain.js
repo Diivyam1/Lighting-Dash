@@ -200,7 +200,11 @@
 
     let torqueNm = 0;
     if (throttle > 0.01 && !state.limiterCut && state.shiftTimer <= 0 && state.gear !== 0) {
-      torqueNm = peakTorque * curveMul * throttle * fuelMul * damagePowerMul;
+      // Single-speed electrics deliver constant launch torque up to base speed,
+      // then taper at the motor power limit.
+      const motorNm = eng.electric ? eng.peakPowerKw * 1000 /
+        Math.max(eng.redlineRpm * .38, coupledRpm) * 30 / Math.PI : peakTorque * curveMul;
+      torqueNm = motorNm * throttle * fuelMul * damagePowerMul;
     } else if (throttle <= 0.01 && state.gear !== 0 && Math.abs(speedMs) > 0.8) {
       /* Engine braking proportional to RPM */
       torqueNm = -(eng.engineBrakeNm * (0.35 + 0.65 * clamp(rpmFrac, 0, 1)));

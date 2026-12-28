@@ -20,7 +20,10 @@
     p.engine.peakPowerKw = Math.max(1, (specs.powerKw || p.engine.peakPowerKw) - (p.energy.ersPowerKw || 0));
     const gears = specs.gears || p.engine.gearRatios.length;
     const top = p.engine.redlineRpm * Math.PI * p.wheelRadius / (30 * p.engine.finalDrive * p.theoreticalTopMs);
-    const first = p.engine.gearRatios[0];
+    // Include the primary reduction in the effective first gear of high-revving engines.
+    const firstLimit = {f1:118,superbike:132,motogp:146}[v.category];
+    const first = firstLimit ? top * p.maxSpeedKmh / firstLimit : p.engine.gearRatios[0];
+    p.engine.electric = specs.displacementCc === 0 && gears === 1;
     p.engine.gearRatios = Array.from({length:gears}, (_,i) => gears === 1 ? top :
       first * (top / first) ** (i / (gears - 1)));
     sim.PROFILES[p.id] = p;

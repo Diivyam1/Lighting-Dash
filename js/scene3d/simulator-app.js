@@ -360,6 +360,7 @@
           }
           entity.progress.lapStart = this.raceTime;
           entity.progress.lap = newLap;
+          entity.dyn.drivetrain.ersLapDeployedMj = 0;
           if (newLap >= this.laps && !entity.progress.finished) {
             entity.progress.finished = true;
             entity.progress.finishTime = this.raceTime;
