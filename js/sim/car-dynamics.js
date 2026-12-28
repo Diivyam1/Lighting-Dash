@@ -144,7 +144,7 @@
       const w = carState.wheels[i];
       const wx = body.position.x + rightX * w.localX + fwdX * w.localZ;
       const wz = body.position.z + rightZ * w.localX + fwdZ * w.localZ;
-      const mountY = body.position.y + 0.08;
+      const mountY = body.position.y + 0.08 + (body.slopeX||0)*(wx-body.position.x) + (body.slopeZ||0)*(wz-body.position.z);
       const ray = bridge.raycastGround(wx, mountY, wz, susp.restLength + vehicle.wheelRadius, groundQuery);
       w.grounded = ray.hit;
       w.surface = ray.surface;
@@ -199,7 +199,8 @@
     const handbrakeOn = !!controls.handbrake && brakeCfg.handbrakeRear > 0;
     carState.handbrakeActive = handbrakeOn;
     const brakeInput = clamp(controls.brake || 0, 0, 1);
-    const brakeMul = (carState.drivetrain.gear === -1 && vFwd < 0.2) ? 0 : brakeInput;
+    const autoReverse = !controls.manualTransmission && carState.drivetrain.gear === -1;
+    const brakeMul = autoReverse ? controls.throttle || 0 : brakeInput;
     const absEnabled = controls.absEnabled !== false;
     const tcEnabled = controls.tcEnabled !== false;
 
@@ -278,13 +279,13 @@
         slipRatio: slipRatio,
         slipAngle: slipAngle,
         tire: vehicle.tire,
-        surfaceGrip: surf.grip,
+        surfaceGrip: surf.grip * (controls.grip ?? 1),
         thermalMul: thermalMul,
         damageMul: dmgGripMul
       });
 
       /* Keep brake/drive direction accurate when moving very slowly */
-      let fxWheel = forces.fx;
+      let fxWheel = Math.sign(forces.fx)*Math.min(Math.abs(forces.fx),Math.abs(reqLong));
       let fyWheel = forces.fy;
       if (Math.abs(vWheelLong) < 0.35 && brakeMul > 0.2 && Math.abs(driveF) < 200) {
         fxWheel = -vWheelLong * vehicle.mass * 2.5;
@@ -328,7 +329,7 @@
     sumFx -= signFwd * (dragAero + rollRes + extraDrag);
 
     /* Keep stationary cars firmly stopped instead of creeping */
-    if (speedAbs < 0.25 && controls.throttle < 0.04 && (controls.brake > 0.1 || Math.abs(carState.drivetrain.gear) !== 1)) {
+    if (!autoReverse && speedAbs < 0.25 && controls.throttle < 0.04 && (controls.brake > 0.1 || Math.abs(carState.drivetrain.gear) !== 1)) {
       body.velocity.x *= Math.max(0, 1 - dt * 12);
       body.velocity.z *= Math.max(0, 1 - dt * 12);
       body.yawRate *= Math.max(0, 1 - dt * 14);

@@ -21,6 +21,7 @@
   function simApp() { return LD.simApp || null; }
 
   function selectedVehicle() {
+    if (LD.Fleet) return LD.Fleet.current.id;
     const card = document.querySelector('#garage-cards .model-card.selected');
     if (card && card.dataset.model) return card.dataset.model;
     const label = $('home-machine');
@@ -76,7 +77,7 @@
   /* Recolours the player mesh when a cosmetic paint is equipped. */
   function applyPaint(mesh, oldColors, newColors) {
     if (!mesh || !mesh.root || !oldColors || !newColors) return;
-    const THREEColor = (mesh.root.material && mesh.root.material.color && mesh.root.material.color.constructor) || null;
+    const THREEColor = true;
     const oldHex = new Set();
     ['body', 'dark', 'accent'].forEach(function (k) {
       if (oldColors[k]) oldHex.add(String(oldColors[k]).toLowerCase().replace('#', ''));
@@ -141,7 +142,7 @@
     const director = new LD.RaceDirector(cfg, app.trackData);
     director.attach(app.world.entities, pEnt);
 
-    const envId = LD.Scene3D && LD.Scene3D.Environment ? LD.Scene3D.Environment.identityFor(app.trackData.def) : { wetness: 0, rain: 0, crowd: 0.3, pit: 0 };
+    const envId = app.sceneMgr.environment?.identity || (LD.Scene3D && LD.Scene3D.Environment ? LD.Scene3D.Environment.identityFor(app.trackData.def) : { wetness: 0, rain: 0, crowd: 0.3, pit: 0 });
 
     session = {
       app: app,
@@ -392,12 +393,6 @@
     if (session.resultsShown) return;
     const trackLen = (app.trackData && app.trackData.length) || 1500;
 
-    /* Phase 7 weather particles follow the camera. */
-    if (app.environment && app.environment.update) {
-      const sp = clamp(Math.abs(pEnt.dyn.speedMs || 0) / 80, 0, 1);
-      app.environment.update(dt, app.sceneMgr.camera.position, { speedPct: sp });
-    }
-
     if (app.phase !== 'racing' && app.phase !== 'countdown' && app.phase !== 'finished') return;
 
     let tel = null;
@@ -454,20 +449,14 @@
     });
     const audio = LD.getAudio();
     if (audio) audio.unlock();
-    return Promise.resolve(app.startRace(circuitIndex, vehicleId, pass));
-  }
-
-  /* An AI that slid off the road steers back to the racing surface. */
-  function recoverSteer(app, entity) {
-    const trackData = app.trackData;
-    if (!trackData || !trackData.findNearest) return null;
-    const n = trackData.findNearest(entity.body.position.x, entity.body.position.z);
-    const look = trackData.samples[(n.index + 5) % trackData.count];
-    const desired = Math.atan2(look.x - entity.body.position.x, look.z - entity.body.position.z);
-    let err = desired - entity.body.yaw;
-    while (err > Math.PI) err -= Math.PI * 2;
-    while (err < -Math.PI) err += Math.PI * 2;
-    return clamp(err * 2.4, -1, 1);
+    const loader=$('sim-loader');
+    loader.classList.remove('hidden');
+    return Promise.resolve(app.startRace(circuitIndex, vehicleId, pass)).catch(error=>{
+      console.error(error);
+      exitToHome(app);
+      $('studio-status').textContent='Could not load race: '+error.message;
+      return false;
+    }).finally(()=>loader.classList.add('hidden'));
   }
 
   function installPatches() {
@@ -484,7 +473,7 @@
       const cfg = options && options.__config
         ? options.__config
         : Modes.configFor((options && options.modeId) || 'quick', Object.assign({}, options || {}, { circuitIndex: circuitIndex }));
-      const ok = await origStart.call(this, circuitIndex, vehicleId);
+      const ok = await origStart.call(this, circuitIndex, vehicleId, cfg.aiCount);
       if (!ok) return ok;
       try {
         beginSession(this, cfg, this.vehicleId || vehicleId, options || {});
@@ -500,7 +489,7 @@
       const out = Object.assign({}, ctrl || {});
       const st = session.director.stateOf(entity);
       if (st && st.eliminated) {
-        return { throttle: 0, brake: 1, steer: 0, absEnabled: true, tcEnabled: true, ruleset: LD.Sim.CONSTANTS.RULESET.SIMULATOR };
+        return { throttle: 0, brake: 1, steer: 0, manualTransmission: true, absEnabled: true, tcEnabled: true, ruleset: LD.Sim.CONSTANTS.RULESET.SIMULATOR };
       }
       const ai = entity.aiDef || {};
       /* Driving style: braking points and throttle application. */
@@ -515,39 +504,6 @@
         out.brake = clamp((out.brake || 0) * 1.05, 0, 1);
       }
 
-      /* Basic overtaking: move off-line around a slower car just ahead. */
-      const pos = entity.body.position;
-      const prox = 9 + 4 * (ai.overtakeAggro || 1);
-      for (let i = 0; i < this.world.entities.length; i++) {
-        const o = this.world.entities[i];
-        if (o === entity || !o.body) continue;
-        const dz = (o.progress ? o.progress.dist : 0) - (entity.progress ? entity.progress.dist : 0);
-        if (dz > 0.5 && dz < prox) {
-          const dx = o.body.position.x - pos.x;
-          const sideRoom = ai.style === 'aggressive' ? 0.32 : 0.2;
-          if (Math.abs(dx) < 2.4) {
-            const goLeft = dx >= 0 ? -1 : 1;
-            out.steer = clamp((out.steer || 0) + goLeft * sideRoom, -1, 1);
-            if (dz < prox * 0.45 && Math.abs(dx) < 1.6) out.throttle = Math.min(out.throttle || 0, 0.82);
-          }
-          break;
-        }
-      }
-
-      /* Off-track recovery and hard track-boundary containment. */
-      const q = this.world.trackQuery ? this.world.trackQuery(pos.x, pos.z) : null;
-      if (q && this.trackData) {
-        const absLat = Math.abs(q.centerOffset || 0);
-        const roadHalf = this.trackData.roadHalfWidth || 7.5;
-        if (absLat > roadHalf + 0.4) {
-          const steer = recoverSteer(this, entity);
-          if (steer != null) {
-            out.steer = steer;
-            out.throttle = Math.min(out.throttle || 0, 0.6);
-            out.brake = 0;
-          }
-        }
-      }
       return out;
     };
 

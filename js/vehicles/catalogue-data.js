@@ -676,7 +676,7 @@
  },
  {
   "category": "superbike",
-  "name": "Kawasaki ZX-10RR",
+  "name": "Kawasaki Ninja ZX-10RR",
   "make": "Kawasaki",
   "model": "Ninja ZX-10RR",
   "year": 2021,
@@ -1201,7 +1201,7 @@
     "redistribution": "Allowed under MIT"
   },
   "kawasaki-ninja-zx-10rr-2021": {
-    "glb": "assets/vehicles/sb-kawasaki-ninja-h2r.glb",
+    "glb": "assets/vehicles/sb-kawasaki-zx10rr.glb",
     "lods": [],
     "textures": [],
     "source": "procedural/original (Lighting Dash)",
@@ -1344,7 +1344,7 @@
     "redistribution": "Allowed under MIT"
   },
   "yamaha-m1-2004": {
-    "glb": "assets/vehicles/mg-yamaha-yzrm1.glb",
+    "glb": "assets/vehicles/mg-yamaha-m1-2004.glb",
     "lods": [],
     "textures": [],
     "source": "procedural/original (Lighting Dash)",
@@ -1476,7 +1476,7 @@
     entries.forEach(function (entry) {
       const ov = ASSET_OVERRIDES[entry.id];
       if (ov) {
-        entry.asset = Object.assign({}, entry.asset, ov, { status: 'available', placeholder: false });
+        entry.asset = Object.assign({}, entry.asset, ov, { expectedGlb: ov.glb, status: 'available', placeholder: false });
         entry.status = 'available';
         entry.statusNote = 'Verified asset recorded: ' + ov.license + ' (' + ov.creator + ').';
       }

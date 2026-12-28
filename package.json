@@ -4,7 +4,10 @@
   "private": true,
   "description": "Lighting Dash — a neon car and bike racing game for the browser. No dependencies.",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node tests/storm.js && node tests/weather.js",
+    "offline": "node tools/offline.js",
+    "train": "node tools/train-drivers.js"
   },
   "license": "MIT"
 }

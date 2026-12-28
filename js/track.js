@@ -77,7 +77,7 @@
 
     /* Mixed sections: curves, crests, dips and short straights. */
     let dir = 1;
-    for (let s = 0; s < style.sections; s++) {
+    for (let s = 0; s < Math.ceil(style.sections * 1.55); s++) {
       const enter = style.enterBase + Math.floor(rand() * style.enterRange);
       const hold = style.holdBase + Math.floor(rand() * style.holdRange);
       const leave = style.enterBase + Math.floor(rand() * style.enterRange);

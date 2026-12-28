@@ -101,7 +101,7 @@
         /* Post-processing pipeline: bloom, SSAO, SMAA, HDR output. */
         try {
           const T = this.THREE;
-          const base = 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm';
+          const base = '../../vendor/addons';
           const [EC, RP, SP, UBP, SSAOP, SMAAP, OP] = await Promise.all([
             import(base + '/postprocessing/EffectComposer.js'),
             import(base + '/postprocessing/RenderPass.js'),
@@ -113,7 +113,7 @@
           ]);
           this.composer = new EC.EffectComposer(this.renderer);
           this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
-          if (quality.shadows) {
+          if (quality.shadows && quality.id==='ultra') {
             const ssao = new SSAOP.SSAOPass(this.scene, this.camera, window.innerWidth, window.innerHeight);
             ssao.kernelRadius = 8;
             ssao.minDistance = 0.005;
@@ -186,7 +186,7 @@
         }
         /* Refresh environment-dependent assets (puddles, props density, env map). */
         if (this.trackData && LD.Scene3D.Environment) {
-          LD.Scene3D.Environment.apply(this, this.trackData);
+          this.environment = LD.Scene3D.Environment.apply(this, this.trackData);
         } else if (!q.environmentMap && this.scene) {
           this.scene.environment = null;
           this.identity = this.identity || null;
@@ -290,6 +290,14 @@
       this.trackData = trackData;
       if (this.trackGroup) {
         this.scene.remove(this.trackGroup);
+        const owned = new Set();
+        this.trackGroup.traverse(o => {
+          if(o.isInstancedMesh) owned.add(o);
+          if(o.geometry) owned.add(o.geometry);
+          if(o.material) owned.add(o.material);
+          if(o.material?.map) owned.add(o.material.map);
+        });
+        for (const resource of owned) resource.dispose();
         this.trackGroup = null;
       }
       if (LD.Scene3D.Environment) LD.Scene3D.Environment.clear(this.scene);
@@ -333,7 +341,7 @@
       const sinY = Math.sin(pose.yaw);
       const cosY = Math.cos(pose.yaw);
       const rightX = cosY, rightZ = -sinY;
-      const baseGroundY = pose.y - p.height * 0.5;
+      const baseGroundY = pose.y - (entity.rideOffset ?? p.height * 0.5);
       const sx = (shakeOffset && shakeOffset.x) || 0;
       const sy = (shakeOffset && shakeOffset.y) || 0;
       const sz = (shakeOffset && shakeOffset.z) || 0;
@@ -370,14 +378,18 @@
         const targetX = pose.x - sinY * dist;
         const targetY = baseGroundY + h;
         const targetZ = pose.z - cosY * dist;
+        const lookX = pose.x + sinY * 8;
+        const lookY = baseGroundY + (entity.isBike ? 1.0 : 0.9);
+        const lookZ = pose.z + cosY * 8;
         const blend = Math.min(1, dt * 8.5);
+        if (Math.hypot(targetX-this.camPos.x,targetZ-this.camPos.z)>65) {
+          this.camPos={x:targetX,y:targetY,z:targetZ};
+          this.camLook={x:lookX,y:lookY,z:lookZ};
+        }
         this.camPos.x += (targetX - this.camPos.x) * blend;
         this.camPos.y += (targetY - this.camPos.y) * blend;
         this.camPos.z += (targetZ - this.camPos.z) * blend;
 
-        const lookX = pose.x + sinY * 8;
-        const lookY = baseGroundY + (entity.isBike ? 1.0 : 0.9);
-        const lookZ = pose.z + cosY * 8;
         this.camLook.x += (lookX - this.camLook.x) * Math.min(1, dt * 14);
         this.camLook.y += (lookY - this.camLook.y) * Math.min(1, dt * 14);
         this.camLook.z += (lookZ - this.camLook.z) * Math.min(1, dt * 14);
@@ -397,7 +409,7 @@
 
     render() {
       if (!this.ready) return;
-      if (this._hasComposer && this.composer) {
+      if (this._hasComposer && this.composer && this.quality.effects && this.quality.id !== 'low') {
         this.composer.render();
       } else {
         this.renderer.render(this.scene, this.camera);

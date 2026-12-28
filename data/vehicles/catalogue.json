@@ -95,7 +95,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/mclaren-mcl39-2025/model.glb",
+        "expectedGlb": "assets/vehicles/f1-mclaren-mcl39.glb",
         "glb": "assets/vehicles/f1-mclaren-mcl39.glb",
         "lods": [],
         "textures": [],
@@ -167,7 +167,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/ferrari-sf-25-2025/model.glb",
+        "expectedGlb": "assets/vehicles/f1-ferrari-sf25.glb",
         "glb": "assets/vehicles/f1-ferrari-sf25.glb",
         "lods": [],
         "textures": [],
@@ -239,7 +239,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/red-bull-rb21-2025/model.glb",
+        "expectedGlb": "assets/vehicles/f1-redbull-rb21.glb",
         "glb": "assets/vehicles/f1-redbull-rb21.glb",
         "lods": [],
         "textures": [],
@@ -311,7 +311,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/mercedes-w16-2025/model.glb",
+        "expectedGlb": "assets/vehicles/f1-mercedes-w16.glb",
         "glb": "assets/vehicles/f1-mercedes-w16.glb",
         "lods": [],
         "textures": [],
@@ -383,7 +383,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/aston-martin-amr25-2025/model.glb",
+        "expectedGlb": "assets/vehicles/f1-astonmartin-amr25.glb",
         "glb": "assets/vehicles/f1-astonmartin-amr25.glb",
         "lods": [],
         "textures": [],
@@ -455,7 +455,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/alpine-a525-2025/model.glb",
+        "expectedGlb": "assets/vehicles/f1-alpine-a525.glb",
         "glb": "assets/vehicles/f1-alpine-a525.glb",
         "lods": [],
         "textures": [],
@@ -527,7 +527,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/williams-fw47-2025/model.glb",
+        "expectedGlb": "assets/vehicles/f1-williams-fw47.glb",
         "glb": "assets/vehicles/f1-williams-fw47.glb",
         "lods": [],
         "textures": [],
@@ -599,7 +599,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/haas-vf-25-2025/model.glb",
+        "expectedGlb": "assets/vehicles/f1-haas-vf25.glb",
         "glb": "assets/vehicles/f1-haas-vf25.glb",
         "lods": [],
         "textures": [],
@@ -671,7 +671,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/racing-bulls-vcarb-02-2025/model.glb",
+        "expectedGlb": "assets/vehicles/f1-racingbulls-vcarb02.glb",
         "glb": "assets/vehicles/f1-racingbulls-vcarb02.glb",
         "lods": [],
         "textures": [],
@@ -743,7 +743,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/sauber-c45-2025/model.glb",
+        "expectedGlb": "assets/vehicles/f1-sauber-c45.glb",
         "glb": "assets/vehicles/f1-sauber-c45.glb",
         "lods": [],
         "textures": [],
@@ -815,7 +815,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/ferrari-sf90-stradale-2020/model.glb",
+        "expectedGlb": "assets/vehicles/sc-ferrari-sf90.glb",
         "glb": "assets/vehicles/sc-ferrari-sf90.glb",
         "lods": [],
         "textures": [],
@@ -887,7 +887,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/lamborghini-revuelto-2023/model.glb",
+        "expectedGlb": "assets/vehicles/sc-lamborghini-revuelto.glb",
         "glb": "assets/vehicles/sc-lamborghini-revuelto.glb",
         "lods": [],
         "textures": [],
@@ -959,7 +959,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/mclaren-750s-2023/model.glb",
+        "expectedGlb": "assets/vehicles/sc-mclaren-750s.glb",
         "glb": "assets/vehicles/sc-mclaren-750s.glb",
         "lods": [],
         "textures": [],
@@ -1031,7 +1031,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/bugatti-chiron-super-sport-2021/model.glb",
+        "expectedGlb": "assets/vehicles/sc-bugatti-chiron-ss.glb",
         "glb": "assets/vehicles/sc-bugatti-chiron-ss.glb",
         "lods": [],
         "textures": [],
@@ -1103,7 +1103,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/koenigsegg-jesko-absolut-2022/model.glb",
+        "expectedGlb": "assets/vehicles/sc-koenigsegg-jesko-absolut.glb",
         "glb": "assets/vehicles/sc-koenigsegg-jesko-absolut.glb",
         "lods": [],
         "textures": [],
@@ -1175,7 +1175,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/rimac-nevera-2021/model.glb",
+        "expectedGlb": "assets/vehicles/sc-rimac-nevera.glb",
         "glb": "assets/vehicles/sc-rimac-nevera.glb",
         "lods": [],
         "textures": [],
@@ -1247,7 +1247,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/mercedes-amg-one-2022/model.glb",
+        "expectedGlb": "assets/vehicles/sc-mercedes-amg-one.glb",
         "glb": "assets/vehicles/sc-mercedes-amg-one.glb",
         "lods": [],
         "textures": [],
@@ -1319,7 +1319,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/aston-martin-valkyrie-2021/model.glb",
+        "expectedGlb": "assets/vehicles/sc-astonmartin-valkyrie.glb",
         "glb": "assets/vehicles/sc-astonmartin-valkyrie.glb",
         "lods": [],
         "textures": [],
@@ -1391,7 +1391,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/porsche-911-gt2-rs-2017/model.glb",
+        "expectedGlb": "assets/vehicles/sc-porsche-911-gt2rs.glb",
         "glb": "assets/vehicles/sc-porsche-911-gt2rs.glb",
         "lods": [],
         "textures": [],
@@ -1463,7 +1463,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/ford-gt-2017/model.glb",
+        "expectedGlb": "assets/vehicles/sc-ford-gt.glb",
         "glb": "assets/vehicles/sc-ford-gt.glb",
         "lods": [],
         "textures": [],
@@ -1535,7 +1535,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/ducati-panigale-v4-r-2023/model.glb",
+        "expectedGlb": "assets/vehicles/sb-ducati-panigale-v4r.glb",
         "glb": "assets/vehicles/sb-ducati-panigale-v4r.glb",
         "lods": [],
         "textures": [],
@@ -1607,7 +1607,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/bmw-m-1000-rr-2021/model.glb",
+        "expectedGlb": "assets/vehicles/sb-bmw-m1000rr.glb",
         "glb": "assets/vehicles/sb-bmw-m1000rr.glb",
         "lods": [],
         "textures": [],
@@ -1679,7 +1679,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/kawasaki-ninja-h2r-2015/model.glb",
+        "expectedGlb": "assets/vehicles/sb-kawasaki-ninja-h2r.glb",
         "glb": "assets/vehicles/sb-kawasaki-ninja-h2r.glb",
         "lods": [],
         "textures": [],
@@ -1751,7 +1751,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/aprilia-rsv4-factory-2021/model.glb",
+        "expectedGlb": "assets/vehicles/sb-aprilia-rsv4-factory.glb",
         "glb": "assets/vehicles/sb-aprilia-rsv4-factory.glb",
         "lods": [],
         "textures": [],
@@ -1764,7 +1764,7 @@
       },
       "status": "available",
       "statusNote": "Verified asset recorded: MIT (Lighting Dash (generated with Blender)).",
-      "referenceNotes": "\u00d6hlins semi-active suspension, winglets."
+      "referenceNotes": "Öhlins semi-active suspension, winglets."
     },
     {
       "id": "honda-cbr1000rr-r-fireblade-sp-2020",
@@ -1823,7 +1823,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/honda-cbr1000rr-r-fireblade-sp-2020/model.glb",
+        "expectedGlb": "assets/vehicles/sb-honda-cbr1000rr-r.glb",
         "glb": "assets/vehicles/sb-honda-cbr1000rr-r.glb",
         "lods": [],
         "textures": [],
@@ -1895,7 +1895,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/yamaha-yzf-r1m-2022/model.glb",
+        "expectedGlb": "assets/vehicles/sb-yamaha-yzf-r1m.glb",
         "glb": "assets/vehicles/sb-yamaha-yzf-r1m.glb",
         "lods": [],
         "textures": [],
@@ -1908,11 +1908,11 @@
       },
       "status": "available",
       "statusNote": "Verified asset recorded: MIT (Lighting Dash (generated with Blender)).",
-      "referenceNotes": "\u00d6hlins electronic race suspension, carbon fairing."
+      "referenceNotes": "Öhlins electronic race suspension, carbon fairing."
     },
     {
       "id": "kawasaki-ninja-zx-10rr-2021",
-      "name": "Kawasaki ZX-10RR",
+      "name": "Kawasaki Ninja ZX-10RR",
       "make": "Kawasaki",
       "model": "Ninja ZX-10RR",
       "category": "superbike",
@@ -1967,8 +1967,8 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/kawasaki-ninja-zx-10rr-2021/model.glb",
-        "glb": "assets/vehicles/sb-kawasaki-ninja-h2r.glb",
+        "expectedGlb": "assets/vehicles/sb-kawasaki-zx10rr.glb",
+        "glb": "assets/vehicles/sb-kawasaki-zx10rr.glb",
         "lods": [],
         "textures": [],
         "source": "procedural/original (Lighting Dash)",
@@ -1996,7 +1996,7 @@
         "powerKw": 160,
         "torqueNm": 124,
         "topSpeedKmh": 300,
-        "zeroTo100Sec": 3.0,
+        "zeroTo100Sec": 3,
         "weightKg": 195,
         "drivetrain": "RWD",
         "gears": 6,
@@ -2039,7 +2039,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/ducati-panigale-v4-s-2022/model.glb",
+        "expectedGlb": "assets/vehicles/sb-ducati-panigale-v4s.glb",
         "glb": "assets/vehicles/sb-ducati-panigale-v4s.glb",
         "lods": [],
         "textures": [],
@@ -2052,7 +2052,7 @@
       },
       "status": "available",
       "statusNote": "Verified asset recorded: MIT (Lighting Dash (generated with Blender)).",
-      "referenceNotes": "\u00d6hlins NPX fork and TTX36 shock."
+      "referenceNotes": "Öhlins NPX fork and TTX36 shock."
     },
     {
       "id": "suzuki-hayabusa-2021",
@@ -2111,7 +2111,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/suzuki-hayabusa-2021/model.glb",
+        "expectedGlb": "assets/vehicles/sb-suzuki-hayabusa.glb",
         "glb": "assets/vehicles/sb-suzuki-hayabusa.glb",
         "lods": [],
         "textures": [],
@@ -2183,7 +2183,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/mv-agusta-f4-rc-2017/model.glb",
+        "expectedGlb": "assets/vehicles/sb-mvagusta-f4rc.glb",
         "glb": "assets/vehicles/sb-mvagusta-f4rc.glb",
         "lods": [],
         "textures": [],
@@ -2255,7 +2255,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/ducati-desmosedici-gp25-2025/model.glb",
+        "expectedGlb": "assets/vehicles/mg-ducati-gp25.glb",
         "glb": "assets/vehicles/mg-ducati-gp25.glb",
         "lods": [],
         "textures": [],
@@ -2327,7 +2327,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/ducati-desmosedici-gp24-2024/model.glb",
+        "expectedGlb": "assets/vehicles/mg-ducati-gp24.glb",
         "glb": "assets/vehicles/mg-ducati-gp24.glb",
         "lods": [],
         "textures": [],
@@ -2399,7 +2399,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/yamaha-yzr-m1-2024/model.glb",
+        "expectedGlb": "assets/vehicles/mg-yamaha-yzrm1.glb",
         "glb": "assets/vehicles/mg-yamaha-yzrm1.glb",
         "lods": [],
         "textures": [],
@@ -2471,7 +2471,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/honda-rc213v-2024/model.glb",
+        "expectedGlb": "assets/vehicles/mg-honda-rc213v.glb",
         "glb": "assets/vehicles/mg-honda-rc213v.glb",
         "lods": [],
         "textures": [],
@@ -2543,7 +2543,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/ktm-rc16-2024/model.glb",
+        "expectedGlb": "assets/vehicles/mg-ktm-rc16.glb",
         "glb": "assets/vehicles/mg-ktm-rc16.glb",
         "lods": [],
         "textures": [],
@@ -2615,7 +2615,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/aprilia-rs-gp-2024/model.glb",
+        "expectedGlb": "assets/vehicles/mg-aprilia-rsgp.glb",
         "glb": "assets/vehicles/mg-aprilia-rsgp.glb",
         "lods": [],
         "textures": [],
@@ -2687,7 +2687,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/suzuki-gsx-rr-2022/model.glb",
+        "expectedGlb": "assets/vehicles/mg-suzuki-gsxrr.glb",
         "glb": "assets/vehicles/mg-suzuki-gsxrr.glb",
         "lods": [],
         "textures": [],
@@ -2759,7 +2759,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/honda-rc211v-2003/model.glb",
+        "expectedGlb": "assets/vehicles/mg-honda-rc211v.glb",
         "glb": "assets/vehicles/mg-honda-rc211v.glb",
         "lods": [],
         "textures": [],
@@ -2831,7 +2831,7 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/ducati-gp7-2007/model.glb",
+        "expectedGlb": "assets/vehicles/mg-ducati-gp7.glb",
         "glb": "assets/vehicles/mg-ducati-gp7.glb",
         "lods": [],
         "textures": [],
@@ -2903,8 +2903,8 @@
       "asset": {
         "status": "available",
         "placeholder": false,
-        "expectedGlb": "assets/vehicles/yamaha-m1-2004/model.glb",
-        "glb": "assets/vehicles/mg-yamaha-yzrm1.glb",
+        "expectedGlb": "assets/vehicles/mg-yamaha-m1-2004.glb",
+        "glb": "assets/vehicles/mg-yamaha-m1-2004.glb",
         "lods": [],
         "textures": [],
         "source": "procedural/original (Lighting Dash)",

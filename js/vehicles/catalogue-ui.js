@@ -1,6 +1,4 @@
-/* Lighting Dash — Phase 2 catalogue screen: browse all 40 exact vehicles,
- * inspect the labelled placeholder from any angle and read the honest asset
- * and licence record for each model. */
+/* Garage filters, persistent selection and turntable controls. */
 (function () {
   'use strict';
 
@@ -11,7 +9,7 @@
   let selectedId = null;
   let yaw = 0.65;
   let pitch = 0.2;
-  let autoRotate = true;
+  let autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   let lastT = 0;
   let rafId = 0;
   let open = false;
@@ -43,6 +41,7 @@
   function renderDetails(v) {
     const s = v.specs || {};
     const a = R.assetStatus(v.id);
+    ui.assetMsg.className = 'cat-asset-msg';
     ui.name.textContent = v.name;
     ui.meta.textContent = v.categoryLabel + ' · ' + v.modelYear + ' · ' + v.make;
     const rows = [
@@ -63,11 +62,11 @@
 
     ui.status.className = 'cat-status ' + (a.available ? 'ok' : 'warn');
     ui.status.textContent = a.available
-      ? 'ASSET AVAILABLE · ' + a.license
+      ? 'BLENDER CONCEPT · ' + a.license
       : 'ASSET UNAVAILABLE · PLACEHOLDER PREVIEW ONLY';
     ui.assetMsg.textContent = a.message;
     ui.assetRecord.innerHTML =
-      '<div><span>Expected GLB path</span><b>' + esc(a.expectedGlb) + '</b></div>' +
+      '<div><span>Model file</span><b>' + esc(a.glb || a.expectedGlb) + '</b></div>' +
       '<div><span>Source</span><b>' + esc(a.source || 'Not supplied') + '</b></div>' +
       '<div><span>Creator</span><b>' + esc(a.creator || 'Not supplied') + '</b></div>' +
       '<div><span>Licence</span><b>' + esc(a.license || 'Not supplied') + '</b></div>' +
@@ -91,12 +90,12 @@
         '<span class="card-stats">' +
           '<span class="tag">' + s.powerHp + ' hp</span>' +
           '<span class="tag">' + s.topSpeedKmh + ' km/h</span>' +
-          '<span class="tag">' + (v.asset && v.asset.placeholder ? 'Placeholder' : 'Asset OK') + '</span>' +
+          '<span class="tag">' + (v.asset && v.asset.placeholder ? 'Placeholder' : '3D') + '</span>' +
         '</span>';
       btn.addEventListener('click', function () { select(v.id); });
       ui.cards.appendChild(btn);
     });
-    const first = list[0];
+    const first = list.find(x=>x.id === LD.Fleet.current.id) || list[0];
     if (first) select(first.id);
   }
 
@@ -111,7 +110,7 @@
       btn.addEventListener('click', function () {
         category = c.id;
         renderTabs();
-        renderCards();
+        renderCards(); updateReport();
       });
       ui.tabs.appendChild(btn);
     });
@@ -128,9 +127,7 @@
     const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000));
     lastT = now;
     if (autoRotate) yaw += dt * 0.55;
-    const v = R.get(selectedId);
-    const ctx = ui.canvas.getContext('2d');
-    LD.VehiclePreview.render(ctx, ui.canvas.width, ui.canvas.height, { vehicle: v, yaw: yaw, pitch: pitch, time: now / 1000 });
+    LD.GarageView = {id:selectedId,yaw,pitch};
   }
 
   function openCatalogue() {
@@ -142,6 +139,7 @@
       else node.classList.add('hidden');
     });
     open = true;
+    category = LD.Fleet.current.category;
     lastT = performance.now();
     renderTabs();
     updateReport();
@@ -152,6 +150,7 @@
 
   function closeCatalogue() {
     open = false;
+    LD.GarageView = null;
     if (ui.root) ui.root.classList.add('hidden');
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
   }
@@ -177,12 +176,13 @@
       if (b) b.addEventListener('click', function (e) { e.preventDefault(); openCatalogue(); });
     });
     const back = el('catalogue-back-btn');
+    el('equip').onclick = () => { LD.Fleet.choose(selectedId); back.click(); };
     if (back) back.addEventListener('click', function () {
       closeCatalogue();
       const home = el('home');
       if (home) home.classList.remove('hidden');
       const garage = el('garage');
-      if (garage) garage.classList.remove('hidden');
+      if (garage) garage.classList.add('hidden');
     });
     const rotL = el('cat-rot-left');
     if (rotL) rotL.addEventListener('click', function () { autoRotate = false; yaw -= 0.45; });
@@ -193,15 +193,26 @@
     const pDn = el('cat-pitch-down');
     if (pDn) pDn.addEventListener('click', function () { pitch = Math.max(-0.35, pitch - 0.16); });
     const autoBtn = el('cat-auto-btn');
+    const syncSpin = () => {
+      if(autoBtn) autoBtn.textContent = autoRotate ? 'AUTO ROTATE: ON' : 'AUTO ROTATE: OFF';
+    };
+    syncSpin();
+    for (const btn of [rotL,rotR]) btn?.addEventListener('click',syncSpin);
+    el('garage-stage').addEventListener('spinmodel',e=>{
+      autoRotate=false;
+      yaw += e.detail;
+      syncSpin();
+    });
     if (autoBtn) autoBtn.addEventListener('click', function () {
       autoRotate = !autoRotate;
-      autoBtn.textContent = autoRotate ? 'AUTO ROTATE: ON' : 'AUTO ROTATE: OFF';
+      syncSpin();
     });
     const loadBtn = el('cat-load-btn');
     if (loadBtn) loadBtn.addEventListener('click', function () {
       const id = selectedId;
       ui.assetMsg.textContent = 'Loading asset for ' + R.get(id).name + '…';
       R.loadAsset(id).then(function (res) {
+        if (id!==selectedId) return;
         ui.assetMsg.textContent = (res.ok ? 'LOADED · ' : 'MISSING ASSET · ') + res.message;
         ui.assetMsg.className = 'cat-asset-msg ' + (res.ok ? 'ok' : 'warn');
       });

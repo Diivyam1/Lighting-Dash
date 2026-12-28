@@ -267,7 +267,7 @@
    */
   function updateMesh(meshHandle, pose, entity) {
     if (!meshHandle || !pose || !entity) return;
-    meshHandle.root.position.set(pose.x, pose.y - entity.profile.height * 0.5, pose.z);
+    meshHandle.root.position.set(pose.x, pose.y - (entity.rideOffset ?? entity.profile.height * 0.5), pose.z);
     meshHandle.root.rotation.set(0, pose.yaw, 0);
 
     if (entity.isBike) {
@@ -280,7 +280,7 @@
     for (let i = 0; i < meshHandle.wheels.length && i < wheels.length; i++) {
       const wm = meshHandle.wheels[i];
       const ws = wheels[i];
-      wm.pivot.position.y = entity.profile.wheelRadius + (ws.compression || 0) * 0.65;
+      wm.pivot.position.y = (wm.ride || entity.profile.wheelRadius) + ((ws.compression || 0) - .06) * .18;
       wm.pivot.rotation.y = ws.steerAngle || 0;
       wm.spin.rotation.x = ws.wheelSpinAngle || 0;
     }

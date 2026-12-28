@@ -71,7 +71,7 @@
     try { localStorage.setItem(key, val); } catch (e) { /* ignore */ }
   }
   function bestKey(circuitIndex, modelId) {
-    return 'lightingdash.best.' + trackDefs[circuitIndex].id + '.' + modelId;
+    return 'lightingdash.best.long.' + trackDefs[circuitIndex].id + '.' + modelId;
   }
   function loadBest(circuitIndex, modelId) {
     const raw = storageGet(bestKey(circuitIndex, modelId));
@@ -365,9 +365,20 @@
   }
 
   $('start-btn').addEventListener('click', startRace);
-  $('resume-btn').addEventListener('click', resumeRace);
-  $('restart-btn').addEventListener('click', startRace);
-  $('pause-menu-btn').addEventListener('click', goHome);
+  function pauseAction(classic, action) {
+    if (!LD.simApp?.active) return classic();
+    ui.pause.classList.add('hidden');
+    if (action === 'home') return LD.SimBridge.exitToHome();
+    if (action === 'restart') {
+      const opts = LD.SimBridge.getSession()?.options;
+      LD.simApp.stop();
+      return LD.SimBridge.launch(opts);
+    }
+    LD.simApp._handleAction('pause');
+  }
+  $('resume-btn').addEventListener('click', () => pauseAction(resumeRace,'resume'));
+  $('restart-btn').addEventListener('click', () => pauseAction(startRace,'restart'));
+  $('pause-menu-btn').addEventListener('click', () => pauseAction(goHome,'home'));
   $('again-btn').addEventListener('click', startRace);
   $('results-menu-btn').addEventListener('click', goHome);
 
@@ -514,6 +525,7 @@
     lastT = now;
 
     if (game.phase === 'menu') {
+      if (LD.simApp?.active || !ui.home.classList.contains('hidden')) return;
       attractZ = U.mod(attractZ + 5200 * dt, game.track.length);
       renderer.render(game.attractState(attractZ, selectedVehicle, dt));
       audio.silenceEngine();
@@ -536,6 +548,14 @@
     }
   }
 
+  $('open-settings').onclick = () => {
+    LD.simApp._syncDrawerValues();
+    $('sim-drawer').classList.remove('hidden');
+  };
+  $('home').addEventListener('click', e => {
+    if (!e.target.closest('#open-settings')) $('sim-drawer').classList.add('hidden');
+  });
+  $('career-circuit').addEventListener('change', e => selectCircuit(Number(e.target.value)));
   /* ---------- Boot ---------- */
   updateSummaries();
   game.showAttract(selectedCircuit);

@@ -30,7 +30,7 @@
     }
 
     onKeyDown(e) {
-      if (e.code === 'Tab') return;
+      if (LD.simApp?.active || e.target?.matches?.('input,select,textarea') || (e.target?.matches?.('button') && ['Space','Enter'].includes(e.code)) || e.code === 'Tab') return;
       if (BLOCK.has(e.code)) e.preventDefault();
       if (!e.repeat) {
         if (this.handlers.any) this.handlers.any();

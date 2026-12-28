@@ -21,30 +21,37 @@
    */
   function buildSpline(trackDef) {
     const seed = (trackDef && trackDef.seed) || 20260401;
-    const style = (trackDef && trackDef.style) || 'mixed';
-    const count = 180;
-    const samples = [];
-
-    /* Base radius & shape modulation per circuit style so every track feels distinct. */
-    let rx = 240, rz = 165, lobe2 = 0.16, lobe3 = 0.12, hillAmp = 6.5, hillFreq = 2;
-    if (style === 'sweepers') {
-      rx = 290; rz = 190; lobe2 = 0.10; lobe3 = 0.05; hillAmp = 3.5; hillFreq = 2;
-    } else if (style === 'hills') {
-      rx = 250; rz = 175; lobe2 = 0.14; lobe3 = 0.10; hillAmp = 14.0; hillFreq = 3;
-    } else if (style === 'technical') {
-      rx = 225; rz = 165; lobe2 = 0.22; lobe3 = 0.18; hillAmp = 4.2; hillFreq = 4;
+    // Hand-authored control points in metres. Sample at even distances so
+    // grids, braking lookahead and roadside objects keep consistent spacing.
+    const routes = {
+      'neon-bay': [15,2,[[530,0],[525,275],[313,410],[75,310],[-148,437],[-482,357],[-632,99],[-476,-130],[-560,-335],[-270,-408],[13,-242],[369,-410],[530,-285]]],
+      'aurora-coast': [7,2,[[768,0],[676,261],[332,341],[-246,352],[-701,221],[-803,-41],[-504,-277],[-90,-210],[476,-390],[716,-233]]],
+      'sunset-ridge': [31,3,[[585,0],[550,282],[282,370],[185,150],[-10,145],[-181,432],[-455,484],[-573,211],[-424,31],[-654,-231],[-448,-392],[-134,-307],[204,-484],[514,-307]]],
+      'midnight-city': [6,3,[[546,0],[546,250],[440,386],[167,392],[54,268],[-83,274],[-196,435],[-489,415],[-554,239],[-542,-55],[-347,-138],[-342,-304],[-207,-432],[86,-421],[205,-240],[435,-228],[540,-161]]],
+      'red-mesa': [40,2,[[710,0],[659,216],[368,212],[222,470],[-121,510],[-203,310],[-504,168],[-729,-109],[-523,-320],[-302,-212],[-160,-445],[318,-529],[587,-362]]],
+      'glacier-pass': [24,3,[[444,0],[487,311],[306,522],[111,401],[169,157],[-41,119],[-323,451],[-516,264],[-379,-55],[-523,-328],[-315,-480],[-35,-251],[127,-485],[361,-444],[309,-223]]]
+    };
+    const [hillAmp,hillFreq,points] = routes[trackDef?.id] || routes['neon-bay'];
+    const path = [];
+    let length = 0;
+    for (let i=0;i<=points.length*60;i++) {
+      const k=Math.floor(i/60), t=i/60-k;
+      const pos=[0,1].map(axis=>{
+        const [a,b,c,d]=[-1,0,1,2].map(j=>points[(k+j+points.length)%points.length][axis]);
+        return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
+      });
+      if(i) length+=Math.hypot(pos[0]-path[i-1].x,pos[1]-path[i-1].z);
+      path.push({x:pos[0],z:pos[1],s:length});
     }
-
-    const phaseA = ((seed % 360) * Math.PI) / 180;
-    const phaseB = (((seed >> 4) % 360) * Math.PI) / 180;
-
-    for (let i = 0; i < count; i++) {
-      const t = (i / count) * Math.PI * 2;
-      const radialMod = 1 + lobe2 * Math.sin(2 * t + phaseA) + lobe3 * Math.cos(3 * t + phaseB);
-      const x = Math.cos(t) * rx * radialMod;
-      const z = Math.sin(t) * rz * radialMod;
-      const y = (Math.sin(t * hillFreq + phaseA) * 0.65 + Math.cos(t * (hillFreq + 1) + phaseB) * 0.35) * hillAmp + hillAmp;
-      samples.push({ x: x, y: y, z: z, tx: 0, tz: 1, nx: 1, nz: 0, s: 0, curvature: 0 });
+    const count = Math.ceil(length/7.8);
+    const samples = [];
+    const phase = seed%63/10;
+    for(let i=0,k=1;i<count;i++) {
+      const s=length*i/count, t=i/count*Math.PI*2;
+      while(path[k].s<s) k++;
+      const a=path[k-1], b=path[k], f=(s-a.s)/(b.s-a.s);
+      const y=hillAmp*(1+.7*Math.sin(t*hillFreq+phase)+.3*Math.cos(t*(hillFreq+1)));
+      samples.push({x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f,y,s});
     }
 
     /* Compute arc length, tangents and right-hand normals */
@@ -139,6 +146,7 @@
 
       return {
         y: n.y,
+        grade: (samples[(n.index+1)%count].y - samples[(n.index+count-1)%count].y) / (2*totalLen/count),
         surface: surface,
         normalY: 1.0,
         centerOffset: n.lat,
@@ -238,8 +246,43 @@
 
     /* Main asphalt road */
     const road = makeRibbon(-rhw, rhw, 0.0, pal.light.road, 0.78, 0.1);
+    road.name = 'Asphalt';
+    // Tile an aggregate texture along the spline. Two polished tracks per lane
+    // vary both the diffuse colour and the response to wet road lighting.
+    let randomState = trackData.def.seed || 1;
+    const noise = () => ((randomState = (Math.imul(1664525,randomState)+1013904223) >>> 0) / 4294967296);
+    const width = 512, height = 256, data = new Uint8Array(width*height*4);
+    const grain = Array.from({length:width},()=>noise());
+    for (let y=0,k=0; y<height; y++) {
+      for(let x=0; x<width; x++) {
+        const centre = Math.abs((x/width-.5)*rhw*2);
+        const path = Math.abs(centre-rhw*.42)-.84;
+        const wear = Math.exp(-path*path*2);
+        const value = Math.round(174+noise()*69+grain[x]*12-wear*42);
+        data[k++]=value;
+        data[k++]=value;
+        data[k++]=value;
+        data[k++]=255;
+      }
+    }
+    const aggregate = new THREE.DataTexture(data,width,height);
+    aggregate.wrapT = aggregate.wrapS = THREE.RepeatWrapping;
+    aggregate.generateMipmaps = true;
+    aggregate.minFilter = THREE.LinearMipmapLinearFilter;
+    aggregate.magFilter = THREE.LinearFilter;
+    aggregate.anisotropy = 4;
+    aggregate.repeat.y = Math.round(trackData.length/8)*4/n;
+    aggregate.needsUpdate = true;
+    road.material.map = road.material.roughnessMap = aggregate;
     road.receiveShadow = true;
     group.add(road);
+
+    for (const side of [-1,1]) {
+      const edge = makeRibbon(side*(rhw-.31),side*(rhw-.15),.012,'#f8f8ed',.62,0);
+      edge.material.polygonOffset = true;
+      edge.material.polygonOffsetFactor = -1;
+      group.add(edge);
+    }
 
     /* Center dashed racing line */
     const lineGeo = new THREE.PlaneGeometry(0.24, 3.6);
@@ -249,7 +292,8 @@
       const sp = samples[i];
       const dash = new THREE.Mesh(lineGeo, lineMat);
       dash.position.set(sp.x, sp.y + 0.025, sp.z);
-      dash.rotation.y = Math.atan2(sp.tx, sp.tz);
+      const grade = (samples[(i+1)%n].y-samples[(i+n-1)%n].y)/(2*trackData.length/n);
+      dash.rotation.set(-Math.atan(grade),Math.atan2(sp.tx,sp.tz),0,'YXZ');
       group.add(dash);
     }
 
@@ -261,7 +305,7 @@
       const sp = samples[i];
       const next = samples[(i + 1) % n];
       const segLen = Math.hypot(next.x - sp.x, next.z - sp.z) + 0.2;
-      const yaw = Math.atan2(sp.tx, sp.tz);
+      const yaw = Math.atan2(next.x-sp.x,next.z-sp.z);
       const mat = (i % 2 === 0) ? curbMatA : curbMatB;
       for (let side = -1; side <= 1; side += 2) {
         const curb = new THREE.Mesh(curbGeo, mat);
@@ -270,7 +314,7 @@
         const mz = (sp.z + next.z) * 0.5 + sp.nz * side * (rhw + 0.35);
         const my = (sp.y + next.y) * 0.5 + 0.02;
         curb.position.set(mx, my, mz);
-        curb.rotation.y = yaw;
+        curb.rotation.set(-Math.atan2(next.y-sp.y,segLen),yaw,0,'YXZ');
         group.add(curb);
       }
     }
@@ -292,16 +336,39 @@
         const wz = (sp.z + next.z) * 0.5 + sp.nz * side * (bhw + 0.22);
         const wy = (sp.y + next.y) * 0.5 + 0.55;
         wall.position.set(wx, wy, wz);
-        wall.rotation.y = yaw;
+        wall.rotation.set(-Math.atan2(next.y-sp.y,segLen),yaw,0,'YXZ');
         group.add(wall);
 
         if (i % 3 === 0) {
           const strip = new THREE.Mesh(stripGeo, stripMat);
           strip.scale.set(1, 1, segLen * 0.9);
           strip.position.set(wx, wy + 0.35, wz);
-          strip.rotation.y = yaw;
+          strip.rotation.copy(wall.rotation);
           group.add(strip);
         }
+      }
+    }
+
+    // Fluorescent chevrons sit on the outside of the tightest bends.
+    const panel = new THREE.BoxGeometry(2.4,1.24,.09);
+    const panelMat = new THREE.MeshStandardMaterial({color:0x111722,roughness:.61});
+    const arm = new THREE.BoxGeometry(.78,.22,.1);
+    const paint = new THREE.MeshBasicMaterial({color:0xffd44e});
+    for (let i=0; i<n; i+=3) {
+      const sp=samples[i];
+      if (Math.abs(sp.curvature)<.115) continue;
+      const side=Math.sign(sp.curvature);
+      const p=new THREE.Vector3(sp.x+sp.nx*side*(bhw+.22),sp.y+1.76,sp.z+sp.nz*side*(bhw+.22));
+      const yaw=Math.atan2(sp.tx,sp.tz)+side*.67;
+      const board=new THREE.Mesh(panel,panelMat);
+      board.position.copy(p);
+      board.rotation.y=yaw;
+      group.add(board);
+      for (const x of [-.55,.55]) for (const y of [-1,1]) {
+        const bar=new THREE.Mesh(arm,paint);
+        bar.position.set(x,.235*y,-.075).applyQuaternion(board.quaternion).add(p);
+        bar.rotation.set(0,yaw,side*y*.69,'YXZ');
+        group.add(bar);
       }
     }
 
@@ -358,6 +425,20 @@
       }
     }
 
+    // Reuse identical geometry / material pairs for track furniture.
+    const batches = new Map();
+    for(const item of group.children) {
+      if(!item.isMesh) continue;
+      const key = item.geometry.uuid + item.material.uuid;
+      if (!batches.has(key)) batches.set(key,[]);
+      batches.get(key).push(item);
+    }
+    for(const items of batches.values()) {
+      if(items.length<3) continue;
+      const inst=new THREE.InstancedMesh(items[0].geometry,items[0].material,items.length);
+      items.forEach((item,i)=>{item.updateMatrix();inst.setMatrixAt(i,item.matrix);group.remove(item);});
+      group.add(inst);
+    }
     return group;
   }
 

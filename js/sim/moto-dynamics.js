@@ -154,7 +154,7 @@
       const localZ = (w.isFront ? 1 : -1) * (vehicle.wheelbase * 0.5);
       const wx = body.position.x + fwdX * localZ;
       const wz = body.position.z + fwdZ * localZ;
-      const ray = bridge.raycastGround(wx, body.position.y + 0.08, wz, susp.restLength + vehicle.wheelRadius, groundQuery);
+      const ray = bridge.raycastGround(wx, body.position.y + 0.08 + (body.slopeX||0)*(wx-body.position.x) + (body.slopeZ||0)*(wz-body.position.z), wz, susp.restLength + vehicle.wheelRadius, groundQuery);
       w.grounded = ray.hit;
       w.surface = ray.surface;
       if (ray.surface === 'grass' || ray.surface === 'gravel') offroad = true;
@@ -221,7 +221,8 @@
 
       /* Reduce allowable braking slightly at extreme lean for realistic cornering stability */
       const leanPenalty = 1 - clamp((Math.abs(motoState.leanRad) / maxLeanRad) * 0.32, 0, 0.35);
-      const effBrake = brakeF * leanPenalty;
+      const rearPedal = !w.isFront && controls.handbrake ? vehicle.brakes.maxForce*.32 : 0;
+      const effBrake = Math.max(rearPedal,brakeF) * leanPenalty;
       const reqLong = driveF - (Math.abs(vWheelLong) > 0.15 ? Math.sign(vWheelLong) * effBrake : 0);
       const maxGrip = Math.max(10, w.normalLoad * vehicle.tire.peakMu * surf.grip);
       let slipRatio = clamp(reqLong / Math.max(maxGrip * 1.15, 1), -1.5, 1.5);
@@ -244,12 +245,13 @@
         slipRatio: slipRatio,
         slipAngle: slipAngle,
         tire: vehicle.tire,
-        surfaceGrip: surf.grip,
+        surfaceGrip: surf.grip * (controls.grip ?? 1),
         thermalMul: thermalMul,
         damageMul: 1 - clamp((dmg.wheelGripLoss && dmg.wheelGripLoss[w.id]) || 0, 0, 0.4),
         camberRad: motoState.leanRad
       });
 
+      forces.fx = Math.sign(forces.fx)*Math.min(Math.abs(forces.fx),Math.abs(reqLong));
       w.fx = forces.fx;
       w.fy = forces.fy;
       w.slipRatio = slipRatio;

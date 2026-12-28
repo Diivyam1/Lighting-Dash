@@ -262,6 +262,7 @@
   function wire() {
     const root = $('race-modes');
     if (!root) return;
+    refreshHeader();
     const openModes = function (e) { if (e) e.preventDefault(); open('modes'); };
     ['home-modes-btn', 'garage-modes-btn'].forEach(function (id) {
       const b = $(id);

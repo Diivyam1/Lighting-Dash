@@ -106,6 +106,14 @@
       });
     }
 
+    release() {
+      this.down.clear();
+      this.justPressed.clear();
+      this.clearTouch();
+      this.throttleVal = this.brakeVal = this.steerVal = 0;
+      this.padUp = this.padDown = false;
+    }
+
     clearTouch() {
       Object.keys(this.touch).forEach((k) => { this.touch[k] = 0; });
       this._touchPulse.shiftUp = false;
@@ -156,6 +164,7 @@
           if (this.onRebind) this.onRebind(act, this.settings.bindings[act]);
           return;
         }
+        if (!LD.simApp?.active || e.target?.matches?.('input,select,textarea')) return;
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
           e.preventDefault();
         }
@@ -171,9 +180,7 @@
       });
 
       window.addEventListener('blur', () => {
-        this.down.clear();
-        this.justPressed.clear();
-        this.clearTouch();
+        this.release();
       });
     }
 
@@ -247,11 +254,12 @@
       );
       this.steerVal += (shapedSteer - this.steerVal) * Math.min(1, dt * (Math.abs(shapedSteer) > 0.05 ? 9 : 14));
 
-      const shiftUp = this._wasJustPressed('shiftUp') || this._touchPulse.shiftUp;
-      const shiftDown = this._wasJustPressed('shiftDown') || this._touchPulse.shiftDown;
+      const shiftUp = (gp?.shiftUp && !this.padUp) || this._wasJustPressed('shiftUp') || this._touchPulse.shiftUp;
+      const shiftDown = (gp?.shiftDown && !this.padDown) || this._wasJustPressed('shiftDown') || this._touchPulse.shiftDown;
       this._touchPulse.shiftUp = false;
       this._touchPulse.shiftDown = false;
       this.justPressed.clear();
+      this.padUp = gp?.shiftUp; this.padDown = gp?.shiftDown;
 
       return {
         throttle: clamp(this.throttleVal, 0, 1),
@@ -259,8 +267,8 @@
         steer: clamp(this.steerVal, -1, 1),
         handbrake: this._isDown('handbrake') || !!this.touch.handbrake || !!(gp && gp.handbrake),
         clutch: this._isDown('clutch'),
-        shiftUp: shiftUp || !!(gp && gp.shiftUp),
-        shiftDown: shiftDown || !!(gp && gp.shiftDown),
+        shiftUp: !!shiftUp,
+        shiftDown: !!shiftDown,
         drs: this._isDown('drs'),
         nitro: this._isDown('nitro') || !!this.touch.nitro || !!(gp && gp.nitro),
         manualTransmission: s.manualTransmission,

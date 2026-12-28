@@ -8,7 +8,7 @@
   const C = LD.Sim.CONSTANTS;
   const Vehicles = LD.Sim.VEHICLES;
   const CAM = C.CAMERA_MODE;
-  const CAM_ORDER = [CAM.CHASE, CAM.COCKPIT, CAM.HOOD];
+  const CAM_ORDER = [CAM.CHASE, CAM.COCKPIT, CAM.HOOD, CAM.CINEMATIC];
   const ERS_ORDER = [C.ERS_MODE.HARVEST, C.ERS_MODE.BALANCED, C.ERS_MODE.OVERTAKE];
 
   const AI_LINEUP = [
@@ -73,6 +73,7 @@
     }
 
     async ensureReady() {
+      if (this.cockpitBuilder) return true;
       const threeOk = await this.sceneMgr.init();
       const rapierOk = await this.world.initRapier();
       if (threeOk) {
@@ -100,13 +101,13 @@
       return threeOk;
     }
 
-    async startRace(circuitIndex, vehicleId) {
+    async startRace(circuitIndex, vehicleId, fieldSize = 5) {
       this.circuitIndex = circuitIndex || 0;
       this.vehicleId = Vehicles.PROFILES[vehicleId] ? vehicleId : 'vortex-gt';
 
       const ok = await this.ensureReady();
       if (!ok) {
-        alert('3D engine (Three.js CDN) could not load offline. Switching to Classic 2D Arcade mode.');
+        alert('WebGL could not start. Check hardware acceleration or use Classic 2D.');
         if (this.onExit) this.onExit(true);
         return false;
       }
@@ -118,7 +119,10 @@
       this.world.trackLengthM = this.trackData.length;
 
       /* Clear previous meshes/entities */
-      this.meshes.forEach((m) => this.sceneMgr.scene.remove(m.root));
+      this.meshes.forEach(m => {
+        this.sceneMgr.scene.remove(m.root);
+        m.dispose?.();
+      });
       this.meshes.clear();
       if (this.cockpitHandle && this.cockpitHandle.group && this.cockpitHandle.group.parent) {
         this.cockpitHandle.group.parent.remove(this.cockpitHandle.group);
@@ -127,9 +131,9 @@
       this.world.clear();
       this.effects.clear();
 
-      /* Spawn player on grid slot 5 (back of 6-car pack for exciting overtakes) */
-      const playerSlot = 2;
-      const pSpawn = this.trackData.getSpawnPose(playerSlot, 6);
+      // Keep the grid compact in solo and small-field events.
+      const playerSlot = clamp(Math.floor(fieldSize),0,5);
+      const pSpawn = this.trackData.getSpawnPose(playerSlot, playerSlot+1);
       this.playerEntity = this.world.spawnVehicle({
         id: 'player', name: 'YOU', isPlayer: true, vehicleId: this.vehicleId,
         x: pSpawn.x, y: pSpawn.y, z: pSpawn.z, yaw: pSpawn.yaw, s: pSpawn.s
@@ -140,12 +144,12 @@
         this.playerEntity.dyn.damageState = this.playerEntity.damage;
       }
 
-      /* Spawn 5 AI rivals spanning cars, F1-tier, superbike and MotoGP */
+      /* Match rivals to the selected class */
       let aiIdx = 0;
-      for (let slot = 0; slot < 6; slot++) {
-        if (slot === playerSlot) continue;
-        const ai = AI_LINEUP[aiIdx++];
-        const sp = this.trackData.getSpawnPose(slot, 6);
+      for (let slot = 0; slot < playerSlot; slot++) {
+        const ai = {...AI_LINEUP[aiIdx], id: LD.Fleet.rival(aiIdx).id};
+        aiIdx++;
+        const sp = this.trackData.getSpawnPose(slot, playerSlot+1);
         const ent = this.world.spawnVehicle({
           id: 'ai-' + aiIdx, name: ai.name, isPlayer: false, vehicleId: ai.id,
           x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw, s: sp.s
@@ -153,14 +157,24 @@
         ent.aiDef = ai;
       }
 
+      // Measure all cars from the same timing line, including the grid offset.
+      for (const e of this.world.entities) e.progress.dist = e.progress.s - this.trackData.length;
+
       /* Build 3D vehicle meshes for every entity */
-      this.world.entities.forEach((ent) => {
-        const mesh = LD.Scene3D.VehicleMeshes.build(this.sceneMgr.THREE, ent.profile);
+      await Promise.all(this.world.entities.map(async ent => {
+        const T = this.sceneMgr.THREE;
+        let mesh;
+        try { mesh = await LD.GarageModel.load(T,ent.vehicleId,true); }
+        catch (err) {
+          console.warn('Class proxy for '+ent.vehicleId,err);
+          mesh = LD.Scene3D.VehicleMeshes.build(T,ent.profile);
+          mesh.originalPositions = new Map();
+        }
         if (mesh) {
           this.sceneMgr.scene.add(mesh.root);
           this.meshes.set(ent.id, mesh);
         }
-      });
+      }));
 
       /* Build vehicle-specific 3D cockpit attached to player vehicle bodyGroup */
       if (this.cockpitBuilder && this.meshes.has('player')) {
@@ -186,13 +200,14 @@
       if (hudWrap) hudWrap.classList.remove('hidden');
       const pillBar = document.getElementById('hud-3d-pills');
       if (pillBar) pillBar.classList.remove('hidden');
+      this.controls.release();
+      this.active = true;
       this._setTouchVisible(this.touchVisible);
 
       this.phase = 'countdown';
       this.countdown = 3.0;
       this.raceTime = 0;
       this.paused = false;
-      this.active = true;
       this.lastT = performance.now();
       this._syncDrawerValues();
 
@@ -203,8 +218,11 @@
 
     stop() {
       this.active = false;
+      this.controls.release();
+      document.getElementById('pause').classList.add('hidden');
       this.paused = false;
       cancelAnimationFrame(this.rafId);
+      document.getElementById('sim-count').textContent='';
       this.canvas.classList.add('hidden');
       if (this.hud) this.hud.setVisible(false);
       const pillBar = document.getElementById('hud-3d-pills');
@@ -283,6 +301,7 @@
       } else if (action === 'repair') {
         this.repairVehicle(this.vehicleId);
       } else if (action === 'pause') {
+        this.controls.release();
         this.paused = !this.paused;
         const p = document.getElementById('pause');
         if (p) p.classList.toggle('hidden', !this.paused);
@@ -303,44 +322,22 @@
       if (pMesh && pMesh.bodyGroup) {
         /* Keep chassis/mirrors subtle while sitting inside cockpit */
         pMesh.bodyGroup.visible = true;
+        if (pMesh.exterior) pMesh.exterior.visible = !isCockpit && mode !== CAM.HOOD;
       }
       const camBtn = document.getElementById('cam-toggle-btn');
       if (camBtn) camBtn.textContent = 'CAM: ' + mode.toUpperCase();
     }
 
     _controlsFor(entity, dt) {
+      if (this.phase !== 'racing' || entity.progress.finished) return {throttle:0,brake:1,steer:0,manualTransmission:true};
       if (entity.isPlayer) {
-        if (this.phase === 'countdown') {
-          const inp = this.controls.sample(dt);
-          return Object.assign({}, inp, { brake: 1.0, handbrake: true, steer: 0 });
-        }
-        return this.controls.sample(dt);
+        const input=this.controls.sample(dt);
+        // Three's camera faces +Z, so screen-right is world -X at zero yaw.
+        input.steer *= -1;
+        input.grip=this.trackData.grip;
+        return input;
       }
-      /* AI driver: follows look-ahead point along spline with corner braking & lane bias */
-      const ai = entity.aiDef || { skill: 0.9, latBias: 0 };
-      const nearest = this.trackData.findNearest(entity.body.position.x, entity.body.position.z);
-      const lookIdx = (nearest.index + 6) % this.trackData.count;
-      const farIdx = (nearest.index + 14) % this.trackData.count;
-      const targetSp = this.trackData.samples[lookIdx];
-      const farSp = this.trackData.samples[farIdx];
-      const tx = targetSp.x + targetSp.nx * ai.latBias;
-      const tz = targetSp.z + targetSp.nz * ai.latBias;
-      const desiredYaw = Math.atan2(tx - entity.body.position.x, tz - entity.body.position.z);
-      let yawErr = desiredYaw - entity.body.yaw;
-      while (yawErr > Math.PI) yawErr -= Math.PI * 2;
-      while (yawErr < -Math.PI) yawErr += Math.PI * 2;
-
-      const curve = Math.abs(targetSp.curvature) + Math.abs(farSp.curvature) * 0.7;
-      const targetSpeed = clamp((entity.profile.theoreticalTopMs * ai.skill) / (1 + curve * 2.2), 18, entity.profile.theoreticalTopMs * 0.94);
-      const speed = Math.abs(entity.dyn.forwardSpeedMs || 0);
-      return {
-        throttle: speed < targetSpeed ? 0.92 : 0.15,
-        brake: speed > targetSpeed + 6 ? 0.75 : 0.0,
-        steer: clamp(yawErr * 2.2, -1, 1),
-        absEnabled: true,
-        tcEnabled: true,
-        ruleset: C.RULESET.SIMULATOR
-      };
+      return LD.Driver.drive(entity,this.world.entities,this.trackData,dt,this.trackData.grip);
     }
 
     _updateProgress(entity, dt) {
@@ -365,6 +362,7 @@
           }
           entity.progress.lapStart = this.raceTime;
           entity.progress.lap = newLap;
+          entity.dyn.drivetrain.ersLapDeployedMj = 0;
           if (newLap >= this.laps && !entity.progress.finished) {
             entity.progress.finished = true;
             entity.progress.finishTime = this.raceTime;
@@ -404,6 +402,8 @@
           this.raceTime += frameDt;
         }
 
+        document.getElementById('sim-count').textContent = this.phase==='countdown' ?
+          Math.ceil(this.countdown) : this.raceTime<.75 ? 'GO' : '';
         const stepInfo = this.world.advance(frameDt, (ent, dt) => this._controlsFor(ent, dt));
 
         /* Update all 3D vehicle meshes & visual damage */
@@ -421,9 +421,12 @@
         this.effects.update(frameDt, this.sceneMgr.camera);
         const pPose = this.world.getInterpolatedPose(this.playerEntity, stepInfo.alpha);
         this.sceneMgr.updateCamera(this.playerEntity, pPose, shakeOff, frameDt);
+        this.sceneMgr.environment?.update(frameDt,this.sceneMgr.camera.position,{
+          player:this.playerEntity,field:this.world.entities,speedPct:Math.min(1,this.playerEntity.dyn.speedMs/80)
+        });
 
         /* Compute standings & opponent deltas */
-        const sorted = this.world.entities.slice().sort((a, b) => b.progress.dist - a.progress.dist);
+        const sorted = this.world.entities.slice().sort((a, b) => b.progress.dist - a.progress.dist || Number(a.isPlayer) - Number(b.isPlayer));
         const playerPos = sorted.indexOf(this.playerEntity) + 1;
         const speedRef = Math.max(20, this.playerEntity.dyn.speedMs || 25);
         const raceState = {
@@ -440,15 +443,14 @@
           manualTransmission: this.controls.settings.manualTransmission,
           cameraMode: this.controls.settings.cameraMode,
           physicsBackend: this.world.bridge.backendName,
-          playerXZ: { x: pPose.x, z: pPose.z, yaw: pPose.yaw },
+          playerPosXZ: { x: pPose.x, z: pPose.z, yaw: pPose.yaw },
           opponents: sorted.map((ent, idx) => ({
-            pos: idx + 1,
+            position: idx + 1,
             name: ent.name,
             isPlayer: ent.isPlayer,
             color: ent.profile.colors.body,
-            x: ent.currPose.x,
-            z: ent.currPose.z,
-            gapSec: (this.playerEntity.progress.dist - ent.progress.dist) / speedRef
+            posXZ: { x: ent.currPose.x, z: ent.currPose.z },
+            gapSec: (sorted[0].progress.dist - ent.progress.dist) / speedRef
           }))
         };
 
@@ -472,6 +474,7 @@
         const el = document.getElementById(id);
         if (el) el.addEventListener(ev, fn);
       };
+      bind('sim-pause-btn', 'click', () => this._handleAction('pause'));
       bind('cam-toggle-btn', 'click', () => this._handleAction('camera'));
       bind('sim-touch-btn', 'click', () => {
         this.touchVisible = !this.touchVisible;
