@@ -48,12 +48,21 @@
     spawnVehicle(opts) {
       const profile = Vehicles.get(opts.vehicleId);
       const isBike = profile.type === 'bike';
+      /* Ride height: place the body so the suspension rays hit the ground with
+       * a small initial compression. Spawning at height*0.5 left the wheels
+       * above their ray length on some tracks, so cars had zero grip. */
+      const susp = profile.suspension || {};
+      const restLen = susp.restLength || 0.34;
+      const travel = susp.travel || 0.16;
+      const wheelRadius = profile.wheelRadius || 0.33;
+      const initialComp = Math.min(0.06, travel * 0.4);
+      const rideOffset = Math.max(0.2, restLen + wheelRadius - initialComp - 0.08);
       const body = this.bridge.addBody({
         id: opts.id,
         mass: profile.totalMass || profile.mass,
         halfExtents: { x: profile.width * 0.5, y: profile.height * 0.5, z: profile.length * 0.5 },
         x: opts.x || 0,
-        y: (opts.y || 0) + profile.height * 0.5,
+        y: (opts.y || 0) + rideOffset,
         z: opts.z || 0,
         yaw: opts.yaw || 0
       });
@@ -69,6 +78,7 @@
         vehicleId: profile.id,
         profile: profile,
         isBike: isBike,
+        rideOffset: rideOffset,
         body: body,
         dyn: dynState,
         damage: damageState,
@@ -125,6 +135,18 @@
 
       /* Step rigid-body bridge & gather any Rapier contact triggers */
       const rapierContacts = this.bridge.step(dt, this.trackQuery);
+
+      /* Terrain following: hold every vehicle at its suspension ride height
+       * above the track surface so wheels keep their raycasts on hills. */
+      for (let i = 0; i < this.entities.length; i++) {
+        const e = this.entities[i];
+        const gq = this.trackQuery(e.body.position.x, e.body.position.z);
+        if (gq && isFinite(gq.y)) {
+          const targetY = gq.y + (e.rideOffset != null ? e.rideOffset : 0.5);
+          e.body.position.y += (targetY - e.body.position.y) * Math.min(1, dt * 22);
+          if (e.body.velocity.y) e.body.velocity.y = 0;
+        }
+      }
 
       /* Resolve vehicle-to-vehicle and barrier collisions with mass/velocity responses */
       if (this.collisionSystem) {
