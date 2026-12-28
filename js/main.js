@@ -9,7 +9,7 @@
   const canvas = $('game');
   const sprites = LD.Sprites.build();
   const renderer = new LD.Renderer(canvas, sprites);
-  const audio = new LD.Audio();
+  const audio = LD.getAudio();
   const input = new LD.Input();
   const game = new LD.Game(renderer, audio);
   window.LD.game = game;
@@ -342,7 +342,7 @@
 
   function goHome() {
     game.paused = false;
-    audio.silenceEngine();
+    audio.stopRace();
     if (game.phase !== 'menu') game.showAttract(selectedCircuit);
     attractZ = 0;
     showScreen('home');
