@@ -29,6 +29,35 @@
     return t ? t.name : ('Circuit ' + i);
   }
 
+  function updateCircuitPreview() {
+    const sel = $('career-circuit');
+    const idx = sel ? Number(sel.value) || 0 : 0;
+    const def = (LD.CONFIG.tracks[idx] || LD.CONFIG.tracks[0]);
+    if (!def) return;
+    const nameEl = $('career-circuit-name');
+    const kindEl = $('career-circuit-kind');
+    const descEl = $('career-circuit-desc');
+    const metaEl = $('career-circuit-meta');
+    if (nameEl) nameEl.textContent = def.name;
+    if (kindEl) kindEl.textContent = def.kind;
+    if (descEl) descEl.textContent = def.desc || '';
+    const canvas = $('career-circuit-preview');
+    let info = null;
+    if (canvas && LD.CircuitPreview) info = LD.CircuitPreview.draw(canvas, idx);
+    if (metaEl) {
+      const parts = [];
+      if (info && info.lengthM) parts.push((info.lengthM / 1000).toFixed(2) + ' km lap');
+      const best = Prog.statsSummary().bestLaps || {};
+      const key = Object.keys(best).filter(function (k) { return k.indexOf(def.id + '.') === 0; })
+        .sort(function (a, b) { return best[a] - best[b]; })[0];
+      if (key != null) {
+        const ms = Number(best[key]);
+        parts.push('Best lap ' + Math.floor(ms / 60000) + ':' + ((ms % 60000) / 1000).toFixed(2).padStart(5, '0'));
+      }
+      metaEl.textContent = parts.join(' · ');
+    }
+  }
+
   function refreshHeader() {
     const credits = Prog.credits;
     const set = function (id, text) { const el = $(id); if (el) el.textContent = text; };
@@ -87,9 +116,10 @@
         opt.textContent = t.name + ' — ' + t.kind;
         circuit.appendChild(opt);
       });
+      const active = LD.SimBridge ? LD.SimBridge.selectedCircuit() : 0;
+      circuit.value = String(active);
     }
-    const active = LD.SimBridge ? LD.SimBridge.selectedCircuit() : 0;
-    if (circuit) circuit.value = String(active);
+    updateCircuitPreview();
   }
 
   function renderUpgrades() {
@@ -245,6 +275,8 @@
     });
     const start = $('career-start-btn');
     if (start) start.addEventListener('click', startSelected);
+    const circuitSelect = $('career-circuit');
+    if (circuitSelect) circuitSelect.addEventListener('change', updateCircuitPreview);
     document.querySelectorAll('[data-back="home"]').forEach(function (b) {
       if (!b.closest('#race-modes')) b.addEventListener('click', function () {
         if (state.open) { state.open = false; root.classList.add('hidden'); }
@@ -255,5 +287,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
   else wire();
 
-  LD.CareerUI = { open: open, close: close, refresh: refresh, setTab: setTab };
+  LD.CareerUI = { open: open, close: close, refresh: refresh, setTab: setTab, updateCircuitPreview: updateCircuitPreview };
 })();
