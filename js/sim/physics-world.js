@@ -228,6 +228,7 @@
         rpmFrac: clamp(dt.rpm / p.engine.redlineRpm, 0, 1.05),
         gear: dt.gear,
         gearLabel: gearLabel,
+        boost: p.engine.turbo ? {pressure:dt.boostPressure, active:dt.overboost, cooling:dt.cooling} : null,
         shiftLight: dt.shiftLight,
         overRev: dt.overRev,
         limiterCut: dt.limiterCut,

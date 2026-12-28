@@ -81,7 +81,7 @@
    */
   function stepDrivetrain(state, vehicle, params, dt) {
     const eng = vehicle.engine;
-    const throttle = clamp(params.throttle || 0, 0, 1);
+    let throttle = clamp(params.throttle || 0, 0, 1);
     const brake = clamp(params.brake || 0, 0, 1);
     const speedMs = params.speedMs || 0;
     const manual = !!params.manual;
@@ -91,6 +91,10 @@
 
     if (state.shiftTimer > 0) state.shiftTimer = Math.max(0, state.shiftTimer - dt);
 
+    // Refuse a downshift that would mechanically over-rev the engine.
+    const lowerRpm = Math.abs(speedMs) * gearRatioFor(eng,state.gear-1) * eng.finalDrive *
+      30 / (Math.PI * vehicle.wheelRadius);
+    const safeDown = state.gear > 1 ? lowerRpm < eng.redlineRpm : Math.abs(speedMs)<1.5;
     /* Handle manual shift requests */
     if (manual) {
       if (params.shiftUp && state.shiftTimer <= 0 && state.gear < eng.gearRatios.length) {
@@ -99,7 +103,7 @@
         else state.gear += 1;
         state.shiftTimer = eng.shiftTime;
         state.shiftDir = 1;
-      } else if (params.shiftDown && state.shiftTimer <= 0 && state.gear > (isBike ? 0 : -1)) {
+      } else if (params.shiftDown && safeDown && state.shiftTimer <= 0 && state.gear > (isBike ? 0 : -1)) {
         if (state.gear === 1) state.gear = isBike ? 0 : 0;
         else if (state.gear === 0 && !isBike && Math.abs(speedMs) < 1.5) state.gear = -1;
         else if (state.gear > 0) state.gear -= 1;
@@ -119,7 +123,7 @@
           }
         } else if (brake > 0.25 && throttle < 0.05 && Math.abs(speedMs) < 0.6) {
           state.reverseHold += dt;
-          if (state.reverseHold > 0.22) {
+          if (state.reverseHold > 0.52) {
             state.gear = -1;
             state.reverseHold = 0;
           }
@@ -132,6 +136,7 @@
       }
     }
 
+    if (!manual && state.gear === -1) throttle = brake * .53;
     const ratio = gearRatioFor(eng, state.gear);
     const totalRatio = Math.abs(ratio) * eng.finalDrive;
     const wheelOmega = Math.abs(speedMs) / Math.max(vehicle.wheelRadius, 0.1);
@@ -200,6 +205,18 @@
       /* Engine braking proportional to RPM */
       torqueNm = -(eng.engineBrakeNm * (0.35 + 0.65 * clamp(rpmFrac, 0, 1)));
     }
+
+    // Exhaust load builds pressure gradually and bleeds off on lift / shifts.
+    const targetBoost = eng.turbo && throttle > .25 && state.gear > 0 && !state.shiftTimer
+      ? clamp((rpmFrac-.2)*2,0,1) * throttle : 0;
+    const pressure = state.boostPressure || 0;
+    state.boostPressure = pressure + (targetBoost-pressure)*(1-Math.exp(-dt/(targetBoost>pressure? .41:.16)));
+    state.overboost = eng.turbo && params.nitro && ruleset !== C.RULESET.ARCADE &&
+      state.boostPressure>.42 && (state.boostHeat || 0)<1 && !state.cooling;
+    state.boostHeat = clamp((state.boostHeat || 0) + dt*(state.overboost? .18:-.085),0,1);
+    if (state.boostHeat>=1) state.cooling=true;
+    if (state.boostHeat<.32) state.cooling=false;
+    if (eng.turbo && torqueNm>0) torqueNm *= .86 + state.boostPressure * (state.overboost? .32:.14);
 
     /* ERS hybrid system (Formula 1 only, independent of Arcade nitro) */
     state.ersDeployingKw = 0;

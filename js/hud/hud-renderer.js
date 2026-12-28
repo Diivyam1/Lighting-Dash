@@ -222,6 +222,7 @@
       this.refs.nitroWidget = nitroWidget;
       const nitroHead = el('div', 'ld-widget-head', nitroWidget);
       const nitroLbl = el('span', 'ld-label', nitroHead);
+      this.refs.boostLabel = nitroLbl;
       nitroLbl.textContent = 'NITRO';
       this.refs.nitroPct = el('span', 'ld-nitro-pct', nitroHead);
       this.refs.nitroPct.textContent = '0%';
@@ -489,10 +490,12 @@
       this.refs.tempVal.classList.toggle('hot', (telemetry.engineTempC || 0) > 106);
 
       /* Context-sensitive: Nitro (ONLY when nitroAllowed is true) */
-      const showNitro = telemetry.nitroAllowed === true;
+      const boost = !telemetry.nitroAllowed && telemetry.boost;
+      const showNitro = telemetry.nitroAllowed === true || !!boost;
+      this.refs.boostLabel.textContent = boost ? (boost.cooling?'COOLING':boost.active?'OVERBOOST':'TURBO') : 'NITRO';
       this.refs.nitroWidget.classList.toggle('hidden', !showNitro);
       if (showNitro) {
-        const nPct = clamp(telemetry.nitro != null ? telemetry.nitro : 0, 0, 1);
+        const nPct = clamp(boost ? boost.pressure || 0 : telemetry.nitro != null ? telemetry.nitro : 0, 0, 1);
         this.refs.nitroFill.style.width = (nPct * 100).toFixed(1) + '%';
         this.refs.nitroPct.textContent = Math.round(nPct * 100) + '%';
         this.refs.nitroWidget.classList.toggle('active', !!telemetry.nitroActive);
