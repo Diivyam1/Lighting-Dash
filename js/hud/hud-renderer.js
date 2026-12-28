@@ -255,7 +255,7 @@
       const tachSvg = svgEl('svg', { viewBox: '0 0 220 140', class: 'ld-tach-svg' }, cluster);
       /* Background arc: 220 deg sweep */
       this.tachRadius = 86;
-      this.tachArcLen = Math.PI * this.tachRadius * (220 / 180);
+      this.tachArcLen = this.tachRadius * (2 * Math.PI - 2 * Math.asin(78 / this.tachRadius));
       const arcPath = 'M 32 118 A 86 86 0 1 1 188 118';
       svgEl('path', { d: arcPath, class: 'ld-tach-bg', fill: 'none', 'stroke-width': '11', 'stroke-linecap': 'round' }, tachSvg);
       this.refs.tachFill = svgEl('path', {
