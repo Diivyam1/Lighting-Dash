@@ -21,6 +21,23 @@ Launch **3D SIMULATOR** from the home screen (alongside **CLASSIC 2D** retro mod
 
 See [`docs/PHYSICS_AND_LIMITATIONS.md`](docs/PHYSICS_AND_LIMITATIONS.md) for equations, vehicle specs, and limitations, and open `tests/acceptance.html` in a browser to run the automated acceptance suite.
 
+## Vehicle Catalogue, Audio, Graphics & Race Modes (Phases 2, 6, 7 & 8)
+
+- **Phase 2 — Vehicle catalogue (`js/vehicles/`, `data/vehicles/`, `tools/build-vehicle-registry.js`)**
+  - 40 exact vehicles (10 F1, 10 supercars/hypercars, 10 superbikes, 10 MotoGP) with specs, physics/audio/camera profiles and an asset manifest.
+  - No verified licensed GLB/glTF models are available yet: every entry is clearly marked **ASSET UNAVAILABLE** with a labelled placeholder preview (rotate/pitch/multi-angle) and an honest licence record. Never shows a different vehicle under a requested name.
+  - Open **VEHICLE CATALOGUE** on the home or garage screen.
+- **Phase 6 — Vehicle-specific audio (`js/audio/`)**
+  - 18 engine profiles (F1 V6 hybrid, V8, V12, W16, flat-six, inline-4, V4, MotoGP prototypes, electric) with layered RPM audio, shifts, overrun, shutdown, environment, rain/crowd, spatial opponents with Doppler, interior filter, and a persistent mixer (master/engine/tyre/environment/SFX/music, mute). All sounds are **designed synthesis approximations** (no licensed recordings).
+  - Open **AUDIO MIXER** on the home, garage or simulator drawer.
+- **Phase 7 — Graphics & environments (`js/scene3d/`)**
+  - ACES tone mapping, PBR materials, procedural HDR environment map, dynamic shadows, Low/Medium/High/Ultra presets with independent resolution scale, shadows, reflections and effects.
+  - Per-track identity for all six circuits: Neon Bay city/neon, Aurora Coast ocean, Sunset Ridge mountains/trees, Midnight City rain/wet streets, Red Mesa desert/dust, Glacier Pass snow/ice; grandstands with spectators, pit building, puddles, weather particles, perf overlay and benchmark.
+- **Phase 8 — AI, race modes & progression (`js/racing/`)**
+  - Shared rules engine for **Quick Race, Championship, Time Trial, Elimination, Drift Challenge and Endurance**; configurable laps and AI field, AI skill/styles, overtaking, recovery, boundaries; checkpoints with anti-skip, wrong-way detection, positions, results.
+  - Credits, rewards, achievements, stats, upgrades with trade-offs, paints, local save, export/import and a server-migration stub. The original seven vehicles plus the three 3D extras are owned from the start.
+  - Open **RACE MODES** on the home or garage screen. See [`docs/PHASES_2_6_7_8.md`](docs/PHASES_2_6_7_8.md) for details, honest limitations and the list of items still needed. Run `tests/phases-2-6-7-8.html` for the 30 automated checks.
+
 ## Play now
 
 The game needs no build step and no dependencies.
@@ -111,6 +128,14 @@ js/track.js         Seeded circuit builder with road styles
 js/renderer.js      Pseudo-3D road renderer and player art
 js/race.js          Engine, gearbox, brake physics, AI, laps, collisions and standings
 js/main.js          Screens, garage, HUD and the game loop
+js/vehicles/        Vehicle catalogue registry, preview and catalogue UI
+js/audio/           Shared Web Audio director and mixer UI
+js/scene3d/         Three.js scene manager, environments, graphics settings and UI
+js/racing/          Race modes, rules director, progression, career/results UI and 3D bridge
+js/sim/             Vehicle physics, damage integration and garage bridge
+data/vehicles/      Generated vehicle catalogue and asset manifest JSON
+tools/              Vehicle catalogue registry generator
+tests/              Browser acceptance suites (Phases 3-5 and Phases 2, 6, 7, 8)
 server.js           Zero-dependency static server for local play
 ```
 
