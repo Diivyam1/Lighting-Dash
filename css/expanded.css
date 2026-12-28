@@ -10,6 +10,78 @@
 .home-credits-line { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: center; margin: 10px 0 2px; font-size: 12px; color: #cbd5e1; }
 .home-credits-line b { color: #ffd166; }
 
+/* ---------- Circuit previews ---------- */
+.track-thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5 / 2;
+  border-radius: 10px;
+  border: 1px solid rgba(125, 227, 255, 0.22);
+  background: #0a0820;
+}
+.career-circuit-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 0.85fr);
+  gap: 14px;
+  align-items: stretch;
+  margin: 8px 0 14px;
+}
+.career-circuit-layout .career-options { margin: 0; align-content: start; }
+.career-circuit-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(125, 227, 255, 0.2);
+  background: rgba(10, 6, 30, 0.55);
+}
+#career-circuit-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  border-radius: 8px;
+  border: 1px solid rgba(125, 227, 255, 0.18);
+  background: #0a0820;
+}
+.career-circuit-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 10px; }
+.career-circuit-title strong { font-size: 16px; letter-spacing: 0.03em; }
+.career-circuit-info p { margin: 4px 0 2px; font-size: 12px; line-height: 1.4; color: #b9c3ee; }
+
+/* ---------- 3D simulator touch controls & controls help ---------- */
+.sim-key-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; font-size: 11px; color: #cbd5e1; }
+.sim-key-grid b { color: #7dd3fc; font-weight: 700; }
+.sim-touch { position: fixed; inset: 0; z-index: 24; pointer-events: none; }
+.sim-touch-left, .sim-touch-right { position: absolute; bottom: 172px; display: flex; align-items: flex-end; gap: 8px; }
+.sim-touch-left { left: 12px; }
+.sim-touch-right { right: 12px; }
+.sim-touch-shift { display: flex; flex-direction: column; gap: 6px; }
+.sim-tbtn {
+  pointer-events: auto;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 1px solid rgba(125, 227, 255, 0.55);
+  background: rgba(9, 13, 24, 0.76);
+  color: #dff6ff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  cursor: pointer;
+}
+.sim-tbtn.small { width: 48px; height: 48px; font-size: 10px; letter-spacing: 0.04em; }
+.sim-tbtn.big { width: 78px; height: 78px; font-size: 12px; letter-spacing: 0.06em; background: rgba(255, 46, 136, 0.42); border-color: rgba(255, 160, 200, 0.75); }
+.sim-tbtn.steer { width: 58px; height: 58px; font-size: 18px; }
+.sim-tbtn.active { background: rgba(34, 227, 255, 0.42); border-color: #7defff; }
+.hud-pill-bar { flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 32px); }
+
 /* ---------- Catalogue ---------- */
 #catalogue .cat-layout { display: grid; grid-template-columns: minmax(300px, 1.05fr) minmax(300px, 1fr); gap: 16px; margin-top: 10px; }
 #catalogue .cat-preview-wrap { display: flex; flex-direction: column; gap: 10px; }
@@ -38,7 +110,7 @@
 .audio-row output { text-align: right; color: #7dd3fc; font-variant-numeric: tabular-nums; }
 .audio-checks { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 0; font-size: 13px; }
 .audio-checks label { display: flex; align-items: center; gap: 6px; }
-.audio-profile-label { font-size: 12px; color: #9aa7c7; margin: 8px 0 0; line-height: 1.5; }
+.audio-profile-label { font-size: 12px; color: #9aa7c7 islands; margin: 8px 0 0; line-height: 1.5; }
 .audio-note { font-size: 11px; color: #94a3b8; margin-top: 10px; }
 
 /* ---------- Race modes & progression ---------- */
@@ -117,4 +189,39 @@
 @media (max-width: 860px) {
   #catalogue .cat-layout { grid-template-columns: 1fr; }
   .audio-row { grid-template-columns: 96px 1fr 44px; }
+  .career-circuit-layout { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 780px) {
+  .sim-touch-left, .sim-touch-right { bottom: 132px; gap: 6px; }
+  .sim-touch-left { left: 8px; }
+  .sim-touch-right { right: 8px; }
+  .sim-tbtn { width: 54px; height: 54px; font-size: 14px; }
+  .sim-tbtn.small { width: 42px; height: 42px; font-size: 9px; }
+  .sim-tbtn.big { width: 66px; height: 66px; font-size: 11px; }
+  .sim-tbtn.steer { width: 50px; height: 50px; }
+  /* Pill bar sits at the top; HUD panels shift down so nothing overlaps. */
+  .hud-pill-bar { top: 8px; bottom: auto; left: 8px; right: 8px; max-width: none; justify-content: center; }
+  .ld-hud-tl, .ld-hud-tr { top: 78px; }
+  /* Touch layout: controls along the bottom, HUD above them, no cramped widgets. */
+  body.sim-touch-on .sim-mode-badge,
+  body.sim-touch-on .sim-credits-badge,
+  body.sim-touch-on .ld-hud-bc,
+  body.sim-touch-on .ld-warnings-bar { display: none; }
+  body.sim-touch-on .sim-touch-left,
+  body.sim-touch-on .sim-touch-right { bottom: 8px; }
+  body.sim-touch-on .ld-hud-bl,
+  body.sim-touch-on .ld-hud-br { bottom: 104px; }
+  body.sim-touch-on #sim-perf { display: none; }
+}
+
+@media (max-width: 480px) {
+  .sim-tbtn { width: 48px; height: 48px; font-size: 13px; }
+  .sim-tbtn.small { width: 38px; height: 38px; font-size: 8px; }
+  .sim-tbtn.big { width: 58px; height: 58px; font-size: 10px; }
+  .sim-tbtn.steer { width: 46px; height: 46px; }
+  .sim-touch-left, .sim-touch-right { gap: 4px; }
+  .sim-touch-shift { gap: 4px; }
+  body.sim-touch-on .ld-hud-bl { display: none; }
+  .ld-hud-br { min-width: 176px; transform-origin: bottom right; }
 }
