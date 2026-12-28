@@ -186,7 +186,7 @@
         }
         /* Refresh environment-dependent assets (puddles, props density, env map). */
         if (this.trackData && LD.Scene3D.Environment) {
-          LD.Scene3D.Environment.apply(this, this.trackData);
+          this.environment = LD.Scene3D.Environment.apply(this, this.trackData);
         } else if (!q.environmentMap && this.scene) {
           this.scene.environment = null;
           this.identity = this.identity || null;

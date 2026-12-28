@@ -39,6 +39,16 @@
     <span id="sim-backend-badge" class="badge">PHYSICS: FALLBACK-3D</span>
     <button id="sim-close-btn" class="btn ghost small" type="button">✕</button>
   </div>
+  <label class="sim-row"><span>Weather</span><select id="sim-weather">
+    <option value="local">Circuit default</option><option value="clear">Clear</option>
+    <option value="rain">Rain</option><option value="storm">Thunderstorm</option>
+  </select></label>
+  <label class="sim-row"><span>Time</span><select id="sim-time">
+    <option value="cycle">Day / night cycle</option><option value="day">Day</option><option value="night">Night</option>
+  </select></label>
+  <label class="sim-row"><span>Lightning flashes</span><select id="sim-flashes">
+    <option value="on">On</option><option value="off">Off</option>
+  </select></label>
   <label class="sim-row"><span>Ruleset</span>
     <select id="sim-ruleset">
       <option value="simulator">Simulator (No Nitro)</option>
@@ -446,6 +456,7 @@
 <script src="js/cockpit/cockpit-builder.js"></script>
 <script src="js/hud/hud-renderer.js"></script>
 <script src="js/scene3d/graphics-settings.js"></script>
+<script src="js/scene3d/weather.js"></script>
 <script src="js/scene3d/environment.js"></script>
 <script src="js/scene3d/track-3d.js"></script>
 <script src="js/racing/circuit-preview.js"></script>

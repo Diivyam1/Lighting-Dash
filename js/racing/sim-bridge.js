@@ -142,7 +142,7 @@
     const director = new LD.RaceDirector(cfg, app.trackData);
     director.attach(app.world.entities, pEnt);
 
-    const envId = LD.Scene3D && LD.Scene3D.Environment ? LD.Scene3D.Environment.identityFor(app.trackData.def) : { wetness: 0, rain: 0, crowd: 0.3, pit: 0 };
+    const envId = app.sceneMgr.environment?.identity || (LD.Scene3D && LD.Scene3D.Environment ? LD.Scene3D.Environment.identityFor(app.trackData.def) : { wetness: 0, rain: 0, crowd: 0.3, pit: 0 });
 
     session = {
       app: app,
@@ -392,12 +392,6 @@
     if (session.resultsShown) { /* result overlay visible: weather only */ }
     if (session.resultsShown) return;
     const trackLen = (app.trackData && app.trackData.length) || 1500;
-
-    /* Phase 7 weather particles follow the camera. */
-    if (app.environment && app.environment.update) {
-      const sp = clamp(Math.abs(pEnt.dyn.speedMs || 0) / 80, 0, 1);
-      app.environment.update(dt, app.sceneMgr.camera.position, { speedPct: sp });
-    }
 
     if (app.phase !== 'racing' && app.phase !== 'countdown' && app.phase !== 'finished') return;
 

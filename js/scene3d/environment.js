@@ -168,7 +168,8 @@
       const quality = sceneMgr.quality || { propDensity: 1, particles: 1, effects: 1, reflections: true, shadows: true };
       this.clear(sceneMgr.scene);
 
-      const identity = this.identityFor(trackData && trackData.def);
+      const base = this.identityFor(trackData && trackData.def);
+      const identity = LD.Weather ? LD.Weather.configure(base) : base;
       const group = new THREE.Group();
       group.name = 'environment-' + identity.id;
       sceneMgr.scene.add(group);
@@ -404,13 +405,13 @@
       }
 
       /* ---------- Wet road look ---------- */
-      if (sceneMgr.trackGroup && identity.wetness > 0.2) {
+      if (sceneMgr.trackGroup) {
         const wet = identity.wetness;
         const roadHex = (trackData.palette && trackData.palette.light && trackData.palette.light.road) || '#2c3149';
         const target = new THREE.Color(roadHex).getHexString();
         sceneMgr.trackGroup.traverse(function (o) {
           if (!o.isMesh || !o.material || !o.material.color) return;
-          if (o.material.color.getHexString() === target) {
+          if (o.name === 'Asphalt') {
             o.material.roughness = Math.max(0.12, 0.78 - wet * 0.62);
             o.material.metalness = 0.1 + wet * 0.5;
             o.material.envMapIntensity = 0.5 + wet;
@@ -420,7 +421,7 @@
       }
 
       /* ---------- Weather particles ---------- */
-      const weather = identity.weather;
+      const weather = quality.effects === 0 ? "none" : identity.weather;
       if (weather === 'rain' && n) {
         const drops = Math.round(950 * (quality.particles || 1));
         const geo = new THREE.BufferGeometry();
@@ -473,9 +474,11 @@
       }
 
       /* ---------- Weather update ---------- */
+      const atmosphere = LD.Weather?.build(sceneMgr,env);
       env.update = function (dt, cameraPos, motion) {
         dt = Math.min(0.05, dt || 0.016);
         const c = cameraPos || { x: 0, y: 0, z: 0 };
+        atmosphere?.(dt,c,motion);
         const w = env.weather;
         if (!w) return;
         if (w.kind === 'rain') {
@@ -486,8 +489,8 @@
             const x = c.x + w.seeds[i * 4];
             const z = c.z + w.seeds[i * 4 + 2];
             const o = i * 6;
-            w.pos[o] = x; w.pos[o + 1] = y; w.pos[o + 2] = z;
-            w.pos[o + 3] = x - 0.16; w.pos[o + 4] = y - 1.15; w.pos[o + 5] = z + 0.1;
+            w.pos[o] = x; w.pos[o + 1] = c.y - 6 + y; w.pos[o + 2] = z;
+            w.pos[o + 3] = x - 0.16; w.pos[o + 4] = c.y - 6 + y - 1.15; w.pos[o + 5] = z + 0.1;
           }
           w.attr.needsUpdate = true;
         } else if (w.kind === 'snow') {
@@ -500,7 +503,7 @@
             if (w.seeds[i * 4] < -22) w.seeds[i * 4] += 44;
             const o = i * 3;
             w.pos[o] = c.x + w.seeds[i * 4] + Math.sin((y + i) * 0.8) * 0.4;
-            w.pos[o + 1] = y;
+            w.pos[o + 1] = c.y - 6 + y;
             w.pos[o + 2] = c.z + w.seeds[i * 4 + 2] + drift * 0.2;
           }
           w.attr.needsUpdate = true;
@@ -511,7 +514,7 @@
             w.seeds[i * 3] = x;
             const o = i * 3;
             w.pos[o] = c.x + x;
-            w.pos[o + 1] = w.seeds[i * 3 + 1] + Math.sin((x + i) * 0.5) * 0.3;
+            w.pos[o + 1] = c.y - 3 + w.seeds[i * 3 + 1] + Math.sin((x + i) * 0.5) * 0.3;
             w.pos[o + 2] = c.z + w.seeds[i * 3 + 2];
           }
           w.attr.needsUpdate = true;

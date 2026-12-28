@@ -413,6 +413,9 @@
         this.effects.update(frameDt, this.sceneMgr.camera);
         const pPose = this.world.getInterpolatedPose(this.playerEntity, stepInfo.alpha);
         this.sceneMgr.updateCamera(this.playerEntity, pPose, shakeOff, frameDt);
+        this.sceneMgr.environment?.update(frameDt,this.sceneMgr.camera.position,{
+          player:this.playerEntity,field:this.world.entities,speedPct:Math.min(1,this.playerEntity.dyn.speedMs/80)
+        });
 
         /* Compute standings & opponent deltas */
         const sorted = this.world.entities.slice().sort((a, b) => b.progress.dist - a.progress.dist);
