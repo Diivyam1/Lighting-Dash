@@ -45,7 +45,8 @@
     CAMERA_MODE: {
       CHASE: 'chase',
       COCKPIT: 'cockpit',
-      HOOD: 'hood'
+      HOOD: 'hood',
+      CINEMATIC: 'cinematic'
     },
 
     /* ERS deployment modes for Formula 1 cars. */

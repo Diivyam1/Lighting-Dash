@@ -319,7 +319,7 @@
       this.cameraMode = mode;
       if (this.camera) {
         const fovBase = this.identity && this.identity.cameraFov ? this.identity.cameraFov : 0;
-        this.camera.fov = mode === CAM.COCKPIT ? 74 : (mode === CAM.HOOD ? 76 : (66 + fovBase));
+        this.camera.fov = mode === CAM.COCKPIT ? 74 : (mode === CAM.HOOD ? 76 : (mode === CAM.CINEMATIC ? 58 : (66 + fovBase)));
         this.camera.updateProjectionMatrix();
       }
     }
@@ -354,6 +354,16 @@
         const hz = pose.z + cosY * ho[2];
         this.camera.position.set(hx + sx * 0.5, hy + sy * 0.5, hz + sz * 0.5);
         this.camera.lookAt(hx + sinY * 45, hy - 0.5, hz + cosY * 45);
+      } else if (this.cameraMode === CAM.CINEMATIC) {
+        const dist = (p.camera.chaseDist || 6.0) * 1.6;
+        const h = (p.camera.chaseHeight || 2.3) * 1.4;
+        const lx = pose.x - sinY * dist * 0.3;
+        const lz = pose.z - cosY * dist * 0.3;
+        const cx = pose.x - sinY * dist + sx * 0.3;
+        const cy = baseGroundY + h + sy * 0.3;
+        const cz = pose.z - cosY * dist + sz * 0.3;
+        this.camera.position.set(cx, cy, cz);
+        this.camera.lookAt(lx, baseGroundY + 0.6, lz);
       } else {
         const dist = p.camera.chaseDist || 6.0;
         const h = p.camera.chaseHeight || 2.3;
