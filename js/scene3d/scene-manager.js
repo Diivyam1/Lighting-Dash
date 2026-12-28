@@ -370,6 +370,9 @@
         const targetX = pose.x - sinY * dist;
         const targetY = baseGroundY + h;
         const targetZ = pose.z - cosY * dist;
+        const lookX = pose.x + sinY * 8;
+        const lookY = baseGroundY + (entity.isBike ? 1.0 : 0.9);
+        const lookZ = pose.z + cosY * 8;
         const blend = Math.min(1, dt * 8.5);
         if (Math.hypot(targetX-this.camPos.x,targetZ-this.camPos.z)>65) {
           this.camPos={x:targetX,y:targetY,z:targetZ};
@@ -379,9 +382,6 @@
         this.camPos.y += (targetY - this.camPos.y) * blend;
         this.camPos.z += (targetZ - this.camPos.z) * blend;
 
-        const lookX = pose.x + sinY * 8;
-        const lookY = baseGroundY + (entity.isBike ? 1.0 : 0.9);
-        const lookZ = pose.z + cosY * 8;
         this.camLook.x += (lookX - this.camLook.x) * Math.min(1, dt * 14);
         this.camLook.y += (lookY - this.camLook.y) * Math.min(1, dt * 14);
         this.camLook.z += (lookZ - this.camLook.z) * Math.min(1, dt * 14);

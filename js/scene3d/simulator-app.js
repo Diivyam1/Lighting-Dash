@@ -203,7 +203,6 @@
       this.countdown = 3.0;
       this.raceTime = 0;
       this.paused = false;
-      this.active = true;
       this.lastT = performance.now();
       this._syncDrawerValues();
 
