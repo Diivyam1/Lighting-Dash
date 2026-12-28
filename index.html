@@ -19,6 +19,7 @@
   <span id="sim-mode-badge" class="sim-mode-badge">MODE: QUICK</span>
   <span id="sim-credits" class="sim-credits-badge">CREDITS: 2500</span>
   <button id="cam-toggle-btn" class="cam-toggle-pill" type="button">CAM: CHASE</button>
+  <button id="sim-touch-btn" class="cam-toggle-pill" type="button">TOUCH: OFF</button>
   <button id="sim-unit-btn" class="cam-toggle-pill" type="button">UNIT: KMH</button>
   <button id="sim-drawer-btn" class="sim-drawer-btn" type="button">SETTINGS</button>
   <button id="sim-exit-btn" class="cam-toggle-pill" type="button">HOME</button>
@@ -52,6 +53,25 @@
   <label class="sim-row"><span>HUD Scale <em id="sim-hud-scale-val">1.00x</em></span><input id="sim-hud-scale" type="range" min="0.75" max="1.35" step="0.05" value="1"></label>
   <label class="sim-row"><span>Steering Sensitivity</span><input id="sim-steer-sens" type="range" min="0.5" max="1.8" step="0.05" value="1"></label>
   <label class="sim-row"><span>Steering Dead-zone</span><input id="sim-steer-dz" type="range" min="0" max="0.25" step="0.01" value="0.06"></label>
+  <div class="sim-drawer-section">
+    <h4>Controls</h4>
+    <div class="sim-key-grid">
+      <span><b>W / ↑</b> Gas</span>
+      <span><b>S / ↓</b> Brake / Reverse</span>
+      <span><b>A D / ← →</b> Steer</span>
+      <span><b>Space</b> Handbrake</span>
+      <span><b>Q E</b> Shift down / up</span>
+      <span><b>C</b> Clutch</span>
+      <span><b>Shift</b> Nitro (Arcade)</span>
+      <span><b>R</b> DRS</span>
+      <span><b>F</b> ERS mode</span>
+      <span><b>V</b> Camera</span>
+      <span><b>H</b> Repair</span>
+      <span><b>P / Esc</b> Pause</span>
+      <span><b>M</b> Sound</span>
+    </div>
+    <p class="menu-hint">On a phone or tablet the touch buttons show automatically. Use the TOUCH button on the top bar to switch them on or off.</p>
+  </div>
   <div class="sim-drawer-section">
     <h4>Graphics (Low / Medium / High / Ultra)</h4>
     <label class="sim-row"><span>Quality preset</span>
@@ -309,18 +329,28 @@
       <button id="career-tab-awards" class="tab-btn" type="button">AWARDS &amp; STATS</button>
     </div>
     <div id="career-panel-modes" class="career-panel">
-      <div id="career-mode-cards"></div>
-      <div class="career-options">
-        <label>Circuit<select id="career-circuit"></select></label>
-        <label>Laps<input id="career-laps" type="number" min="1" max="40" step="1" value="3"></label>
-        <label>Rivals<select id="career-ai">
-          <option value="0">0 rivals</option><option value="1">1 rival</option><option value="2">2 rivals</option>
-          <option value="3">3 rivals</option><option value="4">4 rivals</option><option value="5">5 rivals</option>
-        </select></label>
-        <label>Difficulty<select id="career-difficulty">
-          <option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option>
-        </select></label>
+      <div class="career-circuit-layout">
+        <div class="career-options">
+          <label>Circuit<select id="career-circuit"></select></label>
+          <label>Laps<input id="career-laps" type="number" min="1" max="40" step="1" value="3"></label>
+          <label>Rivals<select id="career-ai">
+            <option value="0">0 rivals</option><option value="1">1 rival</option><option value="2">2 rivals</option>
+            <option value="3">3 rivals</option><option value="4">4 rivals</option><option value="5">5 rivals</option>
+          </select></label>
+          <label>Difficulty<select id="career-difficulty">
+            <option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option>
+          </select></label>
+        </div>
+        <div class="career-circuit-preview">
+          <canvas id="career-circuit-preview" width="380" height="190" aria-label="Selected circuit preview"></canvas>
+          <div class="career-circuit-info">
+            <div class="career-circuit-title"><strong id="career-circuit-name">Neon Bay</strong><span id="career-circuit-kind" class="badge">Mixed city bay</span></div>
+            <p id="career-circuit-desc"></p>
+            <span id="career-circuit-meta" class="menu-hint"></span>
+          </div>
+        </div>
       </div>
+      <div id="career-mode-cards"></div>
       <div class="menu-actions">
         <button id="career-start-btn" class="btn primary" type="button">START 3D RACE</button>
       </div>
@@ -381,6 +411,24 @@
   </div>
 </div>
 
+<!-- 3D SIMULATOR TOUCH CONTROLS -->
+<div id="sim-touch" class="sim-touch hidden" aria-label="3D driving touch controls">
+  <div class="sim-touch-left">
+    <div class="sim-touch-shift">
+      <button type="button" class="sim-tbtn small" data-sim-key="shiftDown" aria-label="Shift down">Q ▼</button>
+      <button type="button" class="sim-tbtn small" data-sim-key="shiftUp" aria-label="Shift up">E ▲</button>
+    </div>
+    <button type="button" class="sim-tbtn steer" data-sim-key="left" aria-label="Steer left">◀</button>
+    <button type="button" class="sim-tbtn steer" data-sim-key="right" aria-label="Steer right">▶</button>
+  </div>
+  <div class="sim-touch-right">
+    <button type="button" class="sim-tbtn small" data-sim-key="handbrake" aria-label="Handbrake">HB</button>
+    <button type="button" class="sim-tbtn small" data-sim-key="nitro" aria-label="Nitro">N2O</button>
+    <button type="button" class="sim-tbtn" data-sim-key="brake" aria-label="Brake">BRAKE</button>
+    <button type="button" class="sim-tbtn big" data-sim-key="throttle" aria-label="Gas">GAS</button>
+  </div>
+</div>
+
 <!-- TOUCH CONTROLS -->
 <div id="touch" class="touch hidden">
   <div class="touch-left">
@@ -420,6 +468,7 @@
 <script src="js/scene3d/graphics-settings.js"></script>
 <script src="js/scene3d/environment.js"></script>
 <script src="js/scene3d/track-3d.js"></script>
+<script src="js/racing/circuit-preview.js"></script>
 <script src="js/scene3d/vehicle-meshes.js"></script>
 <script src="js/scene3d/scene-manager.js"></script>
 <script src="js/scene3d/simulator-app.js"></script>
