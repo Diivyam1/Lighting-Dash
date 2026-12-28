@@ -114,6 +114,10 @@ The car and bike control is a small but real vehicle model, not a simple speed s
 
 On a touch screen, use the buttons on the left to steer and the buttons on the right for gas, brake and nitro.
 
+In the 3D simulator, the touch pad adds handbrake, nitro and manual gear buttons. It shows automatically on touch devices. Use the **TOUCH** button on the top bar to switch it on or off. The SIMULATOR SETTINGS drawer lists all key bindings.
+
+In RACE MODES (and in the classic circuit list), the selected circuit shows a preview map with its layout, start line and driving direction.
+
 ## Project layout
 
 ```
