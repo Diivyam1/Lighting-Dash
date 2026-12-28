@@ -154,7 +154,7 @@
       const localZ = (w.isFront ? 1 : -1) * (vehicle.wheelbase * 0.5);
       const wx = body.position.x + fwdX * localZ;
       const wz = body.position.z + fwdZ * localZ;
-      const ray = bridge.raycastGround(wx, body.position.y + 0.08, wz, susp.restLength + vehicle.wheelRadius, groundQuery);
+      const ray = bridge.raycastGround(wx, body.position.y + 0.08 + (body.slopeX||0)*(wx-body.position.x) + (body.slopeZ||0)*(wz-body.position.z), wz, susp.restLength + vehicle.wheelRadius, groundQuery);
       w.grounded = ray.hit;
       w.surface = ray.surface;
       if (ray.surface === 'grass' || ray.surface === 'gravel') offroad = true;

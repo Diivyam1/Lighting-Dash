@@ -146,6 +146,7 @@
 
       return {
         y: n.y,
+        grade: (samples[(n.index+1)%count].y - samples[(n.index+count-1)%count].y) / (2*totalLen/count),
         surface: surface,
         normalY: 1.0,
         centerOffset: n.lat,

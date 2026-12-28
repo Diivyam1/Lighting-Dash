@@ -125,6 +125,14 @@
         e.prevPose.pitch = e.body.pitch;
         e.prevPose.roll = e.body.roll;
 
+        // Follow the local road plane before casting the suspension rays.
+        const ground = this.trackQuery(e.body.position.x,e.body.position.z);
+        if (ground && Number.isFinite(ground.grade)) {
+          e.body.position.y=ground.y+e.rideOffset;
+          e.body.slopeX=ground.grade*ground.tangentX;
+          e.body.slopeZ=ground.grade*ground.tangentZ;
+          e.roadPitch=-Math.atan(e.body.slopeX*Math.sin(e.body.yaw)+e.body.slopeZ*Math.cos(e.body.yaw));
+        }
         const ctrl = controlsProvider ? controlsProvider(e, dt) : {};
         if (e.isBike) {
           MotoDyn.stepMoto(e.dyn, e.body, e.profile, ctrl, this.bridge, this.trackQuery, dt);
@@ -193,7 +201,7 @@
         y: a.y + (b.y - a.y) * alpha,
         z: a.z + (b.z - a.z) * alpha,
         yaw: a.yaw + (b.yaw - a.yaw) * alpha,
-        pitch: a.pitch + (b.pitch - a.pitch) * alpha,
+        pitch: a.pitch + (b.pitch - a.pitch) * alpha + (entity.roadPitch || 0),
         roll: a.roll + (b.roll - a.roll) * alpha
       };
     }

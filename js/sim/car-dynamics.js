@@ -144,7 +144,7 @@
       const w = carState.wheels[i];
       const wx = body.position.x + rightX * w.localX + fwdX * w.localZ;
       const wz = body.position.z + rightZ * w.localX + fwdZ * w.localZ;
-      const mountY = body.position.y + 0.08;
+      const mountY = body.position.y + 0.08 + (body.slopeX||0)*(wx-body.position.x) + (body.slopeZ||0)*(wz-body.position.z);
       const ray = bridge.raycastGround(wx, mountY, wz, susp.restLength + vehicle.wheelRadius, groundQuery);
       w.grounded = ray.hit;
       w.surface = ray.surface;
