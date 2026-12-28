@@ -42,6 +42,8 @@
       this.down = new Set();
       this.justPressed = new Set();
       this.touch = { throttle: 0, brake: 0, steerLeft: 0, steerRight: 0, handbrake: 0, nitro: 0 };
+      this._touchPulse = { shiftUp: false, shiftDown: false };
+      this.isTouchDevice = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window);
 
       /* Smoothed progressive analog states for keyboard drivers */
       this.throttleVal = 0;
@@ -71,6 +73,44 @@
 
       this.loadSettings();
       this._bindEvents();
+      this._bindTouchPad();
+    }
+
+    /* On-screen buttons used by the 3D simulator touch pad (data-sim-key). */
+    _bindTouchPad() {
+      const buttons = document.querySelectorAll('[data-sim-key]');
+      buttons.forEach((btn) => {
+        const key = btn.getAttribute('data-sim-key');
+        const press = (on) => (ev) => {
+          ev.preventDefault();
+          btn.classList.toggle('active', on);
+          if (key === 'shiftUp' || key === 'shiftDown') {
+            if (on) this._touchPulse[key] = true;
+          } else if (key in this.touch) {
+            this.touch[key] = on ? 1 : 0;
+          }
+          const touchRoot = document.getElementById('sim-touch');
+          if (on && touchRoot) {
+            const ak = btn.getAttribute('data-sim-key');
+            if (ak === 'throttle' || ak === 'brake' || ak === 'nitro') {
+              /* first touch unlocks audio on mobile browsers */
+              if (this.onTouch) this.onTouch();
+            }
+          }
+        };
+        btn.addEventListener('pointerdown', press(true));
+        btn.addEventListener('pointerup', press(false));
+        btn.addEventListener('pointercancel', press(false));
+        btn.addEventListener('pointerleave', press(false));
+        btn.addEventListener('contextmenu', (e) => e.preventDefault());
+      });
+    }
+
+    clearTouch() {
+      Object.keys(this.touch).forEach((k) => { this.touch[k] = 0; });
+      this._touchPulse.shiftUp = false;
+      this._touchPulse.shiftDown = false;
+      document.querySelectorAll('[data-sim-key].active').forEach((b) => b.classList.remove('active'));
     }
 
     loadSettings() {
@@ -133,6 +173,7 @@
       window.addEventListener('blur', () => {
         this.down.clear();
         this.justPressed.clear();
+        this.clearTouch();
       });
     }
 
@@ -206,8 +247,10 @@
       );
       this.steerVal += (shapedSteer - this.steerVal) * Math.min(1, dt * (Math.abs(shapedSteer) > 0.05 ? 9 : 14));
 
-      const shiftUp = this._wasJustPressed('shiftUp');
-      const shiftDown = this._wasJustPressed('shiftDown');
+      const shiftUp = this._wasJustPressed('shiftUp') || this._touchPulse.shiftUp;
+      const shiftDown = this._wasJustPressed('shiftDown') || this._touchPulse.shiftDown;
+      this._touchPulse.shiftUp = false;
+      this._touchPulse.shiftDown = false;
       this.justPressed.clear();
 
       return {
