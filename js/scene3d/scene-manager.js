@@ -1,4 +1,7 @@
-/* Lighting Dash 3D — Three.js scene, lighting, sky, cameras (chase / cockpit / hood). */
+/* Lighting Dash 3D — Three.js scene, lighting, sky, cameras (chase / cockpit / hood).
+ * Phase 7 upgrade: quality presets, PBR tone mapping, HDR-style environment map,
+ * dynamic shadows, reflections, per-track atmosphere and live performance stats.
+ */
 (function () {
   'use strict';
 
@@ -15,24 +18,48 @@
       this.scene = null;
       this.camera = null;
       this.trackGroup = null;
+      this.environment = null;
+      this.envRT = null;
       this.ready = false;
       this.camPos = { x: 0, y: 4, z: -8 };
       this.camLook = { x: 0, y: 1, z: 0 };
       this.cameraMode = CAM.CHASE;
+      this.identity = null;
+      this.baseExposure = 1.12;
+      this.quality = (LD.Scene3D.GraphicsSettings ? LD.Scene3D.GraphicsSettings.resolve() : {
+        id: 'high', antialias: true, pixelRatioCap: 1.5, resolutionScale: 1, shadows: true, shadowMapSize: 2048,
+        reflections: true, effects: 1, particles: 1, propDensity: 1, fogDensityMul: 1, environmentMap: true
+      });
+      this._perf = { last: 0, smoothedMs: 16.7, frames: 0, fps: 60 };
       this._resizeHandler = () => this.resize();
     }
 
     async init(customThreeUrl) {
       if (this.ready) return true;
       try {
+        const GS = LD.Scene3D.GraphicsSettings;
+        if (GS) GS.init();
+        const prefs = GS ? GS.get() : {};
+        const quality = GS ? GS.resolve() : this.quality;
+        this.quality = quality;
+
         const url = customThreeUrl || LD.Sim.CONSTANTS.THREE_CDN_URL;
         const THREE = await import(url);
         this.THREE = THREE;
 
-        this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer = new THREE.WebGLRenderer({
+          canvas: this.canvas,
+          antialias: quality.antialias !== false,
+          powerPreference: 'high-performance'
+        });
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.pixelRatioCap || 1.5) * (quality.resolutionScale || 1));
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.12;
+        if ('outputColorSpace' in this.renderer) this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        if (quality.shadows) {
+          this.renderer.shadowMap.enabled = true;
+          this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        }
 
         this.scene = new THREE.Scene();
         this.scene.background = new THREE.Color('#09041c');
@@ -40,12 +67,22 @@
 
         this.camera = new THREE.PerspectiveCamera(68, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.12, 1600);
 
-        /* Base atmospheric lighting */
+        /* Base atmospheric lighting (PBR-friendly). */
         this.hemi = new THREE.HemisphereLight('#a5b4fc', '#1e1b4b', 0.95);
         this.sun = new THREE.DirectionalLight('#fff1e6', 1.75);
         this.sun.position.set(120, 180, 90);
+        this.sun.castShadow = !!quality.shadows;
+        this.sun.shadow.mapSize.set(quality.shadowMapSize || 1024, quality.shadowMapSize || 1024);
+        this.sun.shadow.camera.near = 1;
+        this.sun.shadow.camera.far = 420;
+        this.sun.shadow.camera.left = -70;
+        this.sun.shadow.camera.right = 70;
+        this.sun.shadow.camera.top = 70;
+        this.sun.shadow.camera.bottom = -70;
+        this.sun.shadow.bias = -0.0006;
         this.rim = new THREE.DirectionalLight('#22e3ff', 0.55);
         this.rim.position.set(-90, 60, -110);
+        this.scene.add(this.sun.target);
         this.scene.add(this.hemi, this.sun, this.rim);
 
         /* Distant horizon ground plane */
@@ -55,11 +92,13 @@
         );
         this.ground.rotation.x = -Math.PI / 2;
         this.ground.position.y = -0.35;
+        this.ground.receiveShadow = true;
         this.scene.add(this.ground);
 
         this.resize();
         window.addEventListener('resize', this._resizeHandler);
         this.ready = true;
+        this._prefs = prefs;
         return true;
       } catch (err) {
         this.ready = false;
@@ -68,22 +107,154 @@
       }
     }
 
+    /* Applies a graphics preset + overrides at runtime. Returns resolved values. */
+    applyGraphics(settingsPatch) {
+      const GS = LD.Scene3D.GraphicsSettings;
+      if (!GS) return this.quality;
+      if (settingsPatch) GS.set(settingsPatch);
+      const q = GS.resolve();
+      this.quality = q;
+      if (!this.ready) return q;
+      const T = this.THREE;
+      try {
+        if (this.renderer.shadowMap) {
+          this.renderer.shadowMap.enabled = !!q.shadows;
+          this.renderer.shadowMap.needsUpdate = true;
+        }
+        if (this.sun) {
+          this.sun.castShadow = !!q.shadows;
+          if (this.sun.shadow.mapSize.x !== q.shadowMapSize) {
+            this.sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
+            if (this.sun.shadow.map) {
+              this.sun.shadow.map.dispose();
+              this.sun.shadow.map = null;
+            }
+          }
+        }
+        if (this.scene) {
+          this.scene.traverse(function (o) {
+            if (o.isMesh) {
+              if (o.material && o.material.isMeshStandardMaterial) {
+                o.material.envMapIntensity = q.reflections ? 1.0 : 0.15;
+                o.material.needsUpdate = true;
+              }
+            }
+          });
+          if (q.shadows) {
+            this.scene.traverse(function (o) {
+              if (o.isMesh && o.receiveShadow !== undefined) o.receiveShadow = true;
+            });
+          }
+        }
+        /* Refresh environment-dependent assets (puddles, props density, env map). */
+        if (this.trackData && LD.Scene3D.Environment) {
+          LD.Scene3D.Environment.apply(this, this.trackData);
+        } else if (!q.environmentMap && this.scene) {
+          this.scene.environment = null;
+          this.identity = this.identity || null;
+        }
+        this.resize();
+      } catch (err) { /* keep running with current settings */ }
+      return q;
+    }
+
     resize() {
       if (!this.renderer || !this.camera) return;
       const w = Math.max(320, window.innerWidth);
       const h = Math.max(240, window.innerHeight);
+      const q = this.quality || {};
+      const pr = Math.max(0.5, Math.min(window.devicePixelRatio || 1, q.pixelRatioCap || 1.5) * (q.resolutionScale || 1));
+      this.renderer.setPixelRatio(pr);
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
+      this.effectivePixelRatio = pr;
+    }
+
+    /* Builds a PMREM environment map from a procedural sky gradient (no external HDR file). */
+    _buildEnvMap(identity) {
+      const T = this.THREE;
+      if (!T || !this.renderer) return null;
+      if (this.envRT) {
+        this.envRT.dispose();
+        this.envRT = null;
+      }
+      if (!(this.quality && this.quality.environmentMap)) {
+        this.scene.environment = null;
+        return null;
+      }
+      try {
+        let tex = null;
+        if (LD.Scene3D.Environment && LD.Scene3D.Environment.makeSkyTexture) {
+          tex = LD.Scene3D.Environment.makeSkyTexture(T, identity);
+        }
+        if (!tex) {
+          const cv = document.createElement('canvas');
+          cv.width = 64; cv.height = 32;
+          const g = cv.getContext('2d');
+          const grd = g.createLinearGradient(0, 0, 0, 32);
+          grd.addColorStop(0, identity.skyTop);
+          grd.addColorStop(0.55, identity.skyMid);
+          grd.addColorStop(1, identity.skyBottom);
+          g.fillStyle = grd;
+          g.fillRect(0, 0, 64, 32);
+          tex = new T.CanvasTexture(cv);
+          tex.mapping = T.EquirectangularReflectionMapping;
+          tex.colorSpace = T.SRGBColorSpace;
+        }
+        const pmrem = new T.PMREMGenerator(this.renderer);
+        const rt = pmrem.fromEquirectangular(tex);
+        this.envRT = rt;
+        this.scene.environment = rt.texture;
+        if ('environmentIntensity' in this.scene) this.scene.environmentIntensity = 0.85;
+        tex.dispose();
+        pmrem.dispose();
+        return rt.texture;
+      } catch (err) {
+        this.scene.environment = null;
+        return null;
+      }
+    }
+
+    /* Applies per-circuit atmosphere/identity (called by Environment.apply). */
+    applyAtmosphere(identity, quality) {
+      if (!this.ready || !identity) return;
+      const T = this.THREE;
+      this.identity = identity;
+      this.quality = quality || this.quality;
+      try {
+        this.baseExposure = identity.exposure || 1.1;
+        this.renderer.toneMappingExposure = this.baseExposure;
+        this.scene.background = new T.Color(identity.skyMid || '#1b0940');
+        this.scene.fog = new T.FogExp2(identity.fogColor || '#2a0f4a', 0.0020 * (identity.fogDensityMul || 1));
+        this.scene.fog.density = 0.0020 * (identity.fogDensityMul || 1) * (this.quality.fogDensityMul || 1);
+        this.ground.material.color = new T.Color(identity.hemiGround || '#0e1530');
+        this.hemi.color = new T.Color(identity.hemiSky || '#ff86c8');
+        this.hemi.groundColor = new T.Color(identity.hemiGround || '#141033');
+        this.hemi.intensity = identity.hemiIntensity == null ? 0.95 : identity.hemiIntensity;
+        this.sun.color = new T.Color(identity.sunColor || '#fff1e6');
+        this.sun.intensity = identity.sunIntensity == null ? 1.8 : identity.sunIntensity;
+        this.rim.color = new T.Color(identity.rimColor || '#22e3ff');
+        this.rim.intensity = identity.rimIntensity == null ? 0.55 : identity.rimIntensity;
+        if (identity.sunPos) {
+          this._sunOffset = { x: identity.sunPos[0], y: identity.sunPos[1], z: identity.sunPos[2] };
+        }
+        this._buildEnvMap(identity);
+      } catch (err) { /* atmosphere is best-effort */ }
     }
 
     setTrack(trackData) {
       if (!this.ready) return;
       const THREE = this.THREE;
+      this.trackData = trackData;
       if (this.trackGroup) {
         this.scene.remove(this.trackGroup);
+        this.trackGroup = null;
       }
-      const pal = trackData.palette;
+      if (LD.Scene3D.Environment) LD.Scene3D.Environment.clear(this.scene);
+      this.environment = null;
+
+      const pal = trackData && trackData.palette;
       if (pal) {
         this.scene.background = new THREE.Color(pal.skyMid || '#1b0940');
         this.scene.fog = new THREE.FogExp2(pal.fog || '#2a0f4a', 0.0020);
@@ -93,12 +264,21 @@
       }
       this.trackGroup = LD.Scene3D.Track3D.buildMeshes(THREE, trackData);
       this.scene.add(this.trackGroup);
+
+      if (LD.Scene3D.Environment) {
+        try {
+          this.environment = LD.Scene3D.Environment.apply(this, trackData);
+        } catch (err) {
+          this.environment = null;
+        }
+      }
     }
 
     setCameraMode(mode) {
       this.cameraMode = mode;
       if (this.camera) {
-        this.camera.fov = mode === CAM.COCKPIT ? 74 : (mode === CAM.HOOD ? 76 : 66);
+        const fovBase = this.identity && this.identity.cameraFov ? this.identity.cameraFov : 0;
+        this.camera.fov = mode === CAM.COCKPIT ? 74 : (mode === CAM.HOOD ? 76 : (66 + fovBase));
         this.camera.updateProjectionMatrix();
       }
     }
@@ -154,15 +334,54 @@
         this.camera.position.set(this.camPos.x + sx, this.camPos.y + sy, this.camPos.z + sz);
         this.camera.lookAt(this.camLook.x, this.camLook.y, this.camLook.z);
       }
+
+      /* Keep the shadow-casting sun frustum centred on the player for crisp shadows. */
+      if (this.sun) {
+        const off = this._sunOffset || { x: 120, y: 180, z: 90 };
+        this.sun.position.set(this.camera.position.x + off.x, off.y, this.camera.position.z + off.z);
+        this.sun.target.position.set(this.camera.position.x, 0, this.camera.position.z);
+        this.sun.target.updateMatrixWorld();
+      }
     }
 
     render() {
       if (!this.ready) return;
       this.renderer.render(this.scene, this.camera);
+      /* Lightweight rolling frame-time statistics for the performance overlay. */
+      const now = performance.now();
+      if (this._perf.last) {
+        const ms = Math.min(200, Math.max(0.5, now - this._perf.last));
+        this._perf.smoothedMs = this._perf.smoothedMs * 0.9 + ms * 0.1;
+        this._perf.fps = Math.round(1000 / this._perf.smoothedMs);
+      }
+      this._perf.last = now;
+      this._perf.frames++;
+    }
+
+    getPerfStats() {
+      const info = this.renderer && this.renderer.info ? this.renderer.info : null;
+      const mem = (performance && performance.memory) ? performance.memory : null;
+      return {
+        fps: this._perf.fps,
+        frameMs: Number(this._perf.smoothedMs.toFixed(2)),
+        frames: this._perf.frames,
+        drawCalls: info ? info.render.calls : 0,
+        triangles: info ? info.render.triangles : 0,
+        geometries: info ? info.memory.geometries : 0,
+        textures: info ? info.memory.textures : 0,
+        jsHeapMb: mem ? Number((mem.usedJSHeapSize / 1048576).toFixed(1)) : null,
+        pixelRatio: this.effectivePixelRatio || 1,
+        preset: this.quality ? this.quality.id : 'high',
+        resolutionScale: this.quality ? this.quality.resolutionScale : 1,
+        shadows: !!(this.quality && this.quality.shadows),
+        reflections: !!(this.quality && this.quality.reflections)
+      };
     }
 
     dispose() {
       window.removeEventListener('resize', this._resizeHandler);
+      if (LD.Scene3D.Environment) LD.Scene3D.Environment.clear(this.scene);
+      if (this.envRT) this.envRT.dispose();
       if (this.renderer) this.renderer.dispose();
     }
   }
