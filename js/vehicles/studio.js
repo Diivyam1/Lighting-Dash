@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const fleet = LD.Fleet, home = $('home'), mount = $('turntable');
   let yaw = -.78, pitch = .26, spinning = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let handle, renderer, camera, scene, rig, T, activeId, drag, last = 0;
+  let shadow, handle, renderer, camera, scene, rig, T, activeId, drag, last = 0;
   function refresh() {
     const v = fleet.current;
     $('hero-name').textContent = v.name;
@@ -80,7 +80,7 @@
     const ctx=c.getContext('2d'),shade=ctx.createRadialGradient(64,64,0,64,64,64);
     shade.addColorStop(0,'#000');shade.addColorStop(.62,'#000e');shade.addColorStop(1,'#0000');
     ctx.fillStyle=shade;ctx.fillRect(0,0,128,128);
-    const shadow=new T.Mesh(new T.PlaneGeometry(3,6),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}));
+    shadow=new T.Mesh(new T.PlaneGeometry(3,6),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}));
     shadow.rotation.x=-Math.PI/2;shadow.position.y=-.008;scene.add(shadow);
   } catch (e) {
     $('studio-status').textContent='3D preview requires WebGL · Classic mode available';
