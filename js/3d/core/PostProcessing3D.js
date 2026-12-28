@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { EffectComposer } from '../vendor/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from '../vendor/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from '../vendor/addons/postprocessing/ShaderPass.js';
-import { UnrealBloomPass } from '../vendor/addons/postprocessing/UnrealBloomPass.js';
-import { SSAOPass } from '../vendor/addons/postprocessing/SSAOPass.js';
-import { SMAAPass } from '../vendor/addons/postprocessing/SMAAPass.js';
-import { OutputPass } from '../vendor/addons/postprocessing/OutputPass.js';
+import { EffectComposer } from '../../../vendor/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from '../../../vendor/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from '../../../vendor/addons/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from '../../../vendor/addons/postprocessing/UnrealBloomPass.js';
+import { SSAOPass } from '../../../vendor/addons/postprocessing/SSAOPass.js';
+import { SMAAPass } from '../../../vendor/addons/postprocessing/SMAAPass.js';
+import { OutputPass } from '../../../vendor/addons/postprocessing/OutputPass.js';
 
 export class PostProcessing3D {
   constructor(renderer) {
