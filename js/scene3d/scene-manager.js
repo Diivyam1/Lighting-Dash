@@ -333,7 +333,7 @@
       const sinY = Math.sin(pose.yaw);
       const cosY = Math.cos(pose.yaw);
       const rightX = cosY, rightZ = -sinY;
-      const baseGroundY = pose.y - p.height * 0.5;
+      const baseGroundY = pose.y - (entity.rideOffset ?? p.height * 0.5);
       const sx = (shakeOffset && shakeOffset.x) || 0;
       const sy = (shakeOffset && shakeOffset.y) || 0;
       const sz = (shakeOffset && shakeOffset.z) || 0;

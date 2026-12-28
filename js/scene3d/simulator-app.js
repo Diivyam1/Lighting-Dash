@@ -8,7 +8,7 @@
   const C = LD.Sim.CONSTANTS;
   const Vehicles = LD.Sim.VEHICLES;
   const CAM = C.CAMERA_MODE;
-  const CAM_ORDER = [CAM.CHASE, CAM.COCKPIT, CAM.HOOD];
+  const CAM_ORDER = [CAM.CHASE, CAM.COCKPIT, CAM.HOOD, CAM.CINEMATIC];
   const ERS_ORDER = [C.ERS_MODE.HARVEST, C.ERS_MODE.BALANCED, C.ERS_MODE.OVERTAKE];
 
   const AI_LINEUP = [
@@ -73,6 +73,7 @@
     }
 
     async ensureReady() {
+      if (this.cockpitBuilder) return true;
       const threeOk = await this.sceneMgr.init();
       const rapierOk = await this.world.initRapier();
       if (threeOk) {
@@ -106,7 +107,7 @@
 
       const ok = await this.ensureReady();
       if (!ok) {
-        alert('3D engine (Three.js CDN) could not load offline. Switching to Classic 2D Arcade mode.');
+        alert('WebGL could not start. Check hardware acceleration or use Classic 2D.');
         if (this.onExit) this.onExit(true);
         return false;
       }
@@ -155,13 +156,20 @@
       }
 
       /* Build 3D vehicle meshes for every entity */
-      this.world.entities.forEach((ent) => {
-        const mesh = LD.Scene3D.VehicleMeshes.build(this.sceneMgr.THREE, ent.profile);
+      await Promise.all(this.world.entities.map(async ent => {
+        const T = this.sceneMgr.THREE;
+        let mesh;
+        try { mesh = await LD.GarageModel.load(T,ent.vehicleId,true); }
+        catch (err) {
+          console.warn('Class proxy for '+ent.vehicleId,err);
+          mesh = LD.Scene3D.VehicleMeshes.build(T,ent.profile);
+          mesh.originalPositions = new Map();
+        }
         if (mesh) {
           this.sceneMgr.scene.add(mesh.root);
           this.meshes.set(ent.id, mesh);
         }
-      });
+      }));
 
       /* Build vehicle-specific 3D cockpit attached to player vehicle bodyGroup */
       if (this.cockpitBuilder && this.meshes.has('player')) {
@@ -304,6 +312,7 @@
       if (pMesh && pMesh.bodyGroup) {
         /* Keep chassis/mirrors subtle while sitting inside cockpit */
         pMesh.bodyGroup.visible = true;
+        if (pMesh.exterior) pMesh.exterior.visible = !isCockpit && mode !== CAM.HOOD;
       }
       const camBtn = document.getElementById('cam-toggle-btn');
       if (camBtn) camBtn.textContent = 'CAM: ' + mode.toUpperCase();
