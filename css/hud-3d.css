@@ -824,3 +824,38 @@
   .ld-warnings-bar { bottom: 186px; }
   .hud-pill-bar { top: auto; bottom: 124px; right: 10px; }
 }
+
+/* === AAA Premium Glassmorphism Enhancement === */
+.ld-hud .hud-panel,
+.ld-hud .ld-panel,
+.ld-hud .hud-card {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.65), rgba(2, 6, 23, 0.55));
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border-radius: 16px;
+}
+
+.ld-hud .hud-panel:hover,
+.ld-hud .ld-panel:hover {
+  border-color: rgba(34, 227, 255, 0.35);
+  box-shadow: 0 12px 40px rgba(34, 227, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.ld-hud .hud-value,
+.ld-hud .ld-value {
+  text-shadow: 0 0 12px rgba(34, 227, 255, 0.4);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.ld-hud .hud-warning {
+  color: #fbbf24;
+  text-shadow: 0 0 10px rgba(251, 191, 36, 0.5);
+}
+
+.ld-hud .hud-danger {
+  color: #f87171;
+  text-shadow: 0 0 10px rgba(248, 113, 113, 0.5);
+}
