@@ -458,19 +458,6 @@
     return Promise.resolve(app.startRace(circuitIndex, vehicleId, pass));
   }
 
-  /* An AI that slid off the road steers back to the racing surface. */
-  function recoverSteer(app, entity) {
-    const trackData = app.trackData;
-    if (!trackData || !trackData.findNearest) return null;
-    const n = trackData.findNearest(entity.body.position.x, entity.body.position.z);
-    const look = trackData.samples[(n.index + 5) % trackData.count];
-    const desired = Math.atan2(look.x - entity.body.position.x, look.z - entity.body.position.z);
-    let err = desired - entity.body.yaw;
-    while (err > Math.PI) err -= Math.PI * 2;
-    while (err < -Math.PI) err += Math.PI * 2;
-    return clamp(err * 2.4, -1, 1);
-  }
-
   function installPatches() {
     if (patched) return;
     const App = LD.SimApp && LD.SimApp.SimulatorApp;
@@ -516,39 +503,6 @@
         out.brake = clamp((out.brake || 0) * 1.05, 0, 1);
       }
 
-      /* Basic overtaking: move off-line around a slower car just ahead. */
-      const pos = entity.body.position;
-      const prox = 9 + 4 * (ai.overtakeAggro || 1);
-      for (let i = 0; i < this.world.entities.length; i++) {
-        const o = this.world.entities[i];
-        if (o === entity || !o.body) continue;
-        const dz = (o.progress ? o.progress.dist : 0) - (entity.progress ? entity.progress.dist : 0);
-        if (dz > 0.5 && dz < prox) {
-          const dx = o.body.position.x - pos.x;
-          const sideRoom = ai.style === 'aggressive' ? 0.32 : 0.2;
-          if (Math.abs(dx) < 2.4) {
-            const goLeft = dx >= 0 ? -1 : 1;
-            out.steer = clamp((out.steer || 0) + goLeft * sideRoom, -1, 1);
-            if (dz < prox * 0.45 && Math.abs(dx) < 1.6) out.throttle = Math.min(out.throttle || 0, 0.82);
-          }
-          break;
-        }
-      }
-
-      /* Off-track recovery and hard track-boundary containment. */
-      const q = this.world.trackQuery ? this.world.trackQuery(pos.x, pos.z) : null;
-      if (q && this.trackData) {
-        const absLat = Math.abs(q.centerOffset || 0);
-        const roadHalf = this.trackData.roadHalfWidth || 7.5;
-        if (absLat > roadHalf + 0.4) {
-          const steer = recoverSteer(this, entity);
-          if (steer != null) {
-            out.steer = steer;
-            out.throttle = Math.min(out.throttle || 0, 0.6);
-            out.brake = 0;
-          }
-        }
-      }
       return out;
     };
 

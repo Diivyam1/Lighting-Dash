@@ -326,33 +326,13 @@
     _controlsFor(entity, dt) {
       if (this.phase !== 'racing' || entity.progress.finished) return {throttle:0,brake:1,steer:0,manualTransmission:true};
       if (entity.isPlayer) {
-        return this.controls.sample(dt);
+        const input=this.controls.sample(dt);
+        // Three's camera faces +Z, so screen-right is world -X at zero yaw.
+        input.steer *= -1;
+        input.grip=this.trackData.grip;
+        return input;
       }
-      /* AI driver: follows look-ahead point along spline with corner braking & lane bias */
-      const ai = entity.aiDef || { skill: 0.9, latBias: 0 };
-      const nearest = this.trackData.findNearest(entity.body.position.x, entity.body.position.z);
-      const lookIdx = (nearest.index + 6) % this.trackData.count;
-      const farIdx = (nearest.index + 14) % this.trackData.count;
-      const targetSp = this.trackData.samples[lookIdx];
-      const farSp = this.trackData.samples[farIdx];
-      const tx = targetSp.x + targetSp.nx * ai.latBias;
-      const tz = targetSp.z + targetSp.nz * ai.latBias;
-      const desiredYaw = Math.atan2(tx - entity.body.position.x, tz - entity.body.position.z);
-      let yawErr = desiredYaw - entity.body.yaw;
-      while (yawErr > Math.PI) yawErr -= Math.PI * 2;
-      while (yawErr < -Math.PI) yawErr += Math.PI * 2;
-
-      const curve = Math.abs(targetSp.curvature) + Math.abs(farSp.curvature) * 0.7;
-      const targetSpeed = clamp((entity.profile.theoreticalTopMs * ai.skill) / (1 + curve * 2.2), 18, entity.profile.theoreticalTopMs * 0.94);
-      const speed = Math.abs(entity.dyn.forwardSpeedMs || 0);
-      return {
-        throttle: speed < targetSpeed ? 0.92 : 0.15,
-        brake: speed > targetSpeed + 6 ? 0.75 : 0.0,
-        steer: clamp(yawErr * 2.2, -1, 1),
-        absEnabled: true,
-        tcEnabled: true,
-        ruleset: C.RULESET.SIMULATOR
-      };
+      return LD.Driver.drive(entity,this.world.entities,this.trackData,dt,this.trackData.grip);
     }
 
     _updateProgress(entity, dt) {
