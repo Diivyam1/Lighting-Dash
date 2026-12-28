@@ -182,6 +182,25 @@
     smApiOk && smokeOk,
     'methodsOK=' + smApiOk + ', envMapCandidate=' + smokeOk);
 
+  /* Circuit preview: all six circuits draw from the same 3D spline, with distinct layouts. */
+  let previewOk = true;
+  let previewSampleSum = 0;
+  const previewSignatures = [];
+  try {
+    for (let i = 0; i < LD.CONFIG.tracks.length; i++) {
+      const cv = document.createElement('canvas');
+      cv.width = 380; cv.height = 190;
+      const info = LD.CircuitPreview.draw(cv, i);
+      if (!info || !info.lengthM || info.points !== 180) previewOk = false;
+      previewSignatures.push(info ? Math.round(info.lengthM) : 0);
+      const data = cv.getContext('2d').getImageData(0, 0, 20, 20).data;
+      previewSampleSum += data[0] + data[1] + data[2];
+    }
+  } catch (e) { previewOk = false; }
+  record('Phase 7', 'Circuit preview draws every circuit layout from the shared 3D spline',
+    previewOk && previewSampleSum > 0 && new Set(previewSignatures).size === 6,
+    'layouts=' + previewSignatures.join(', ') + ', samplePixels=' + previewSampleSum);
+
   record('Phase 7', 'Safe device detection and quality setting persistence',
     presetIds.indexOf(GS.detectedTier) >= 0 && GS.settings.preset === GS.get().preset,
     'detectedTier=' + GS.detectedTier + ', activePreset=' + GS.get().preset + ', resolutionScale=' + GS.get().resolutionScale);
