@@ -449,7 +449,14 @@
     });
     const audio = LD.getAudio();
     if (audio) audio.unlock();
-    return Promise.resolve(app.startRace(circuitIndex, vehicleId, pass));
+    const loader=$('sim-loader');
+    loader.classList.remove('hidden');
+    return Promise.resolve(app.startRace(circuitIndex, vehicleId, pass)).catch(error=>{
+      console.error(error);
+      exitToHome(app);
+      $('studio-status').textContent='Could not load race: '+error.message;
+      return false;
+    }).finally(()=>loader.classList.add('hidden'));
   }
 
   function installPatches() {

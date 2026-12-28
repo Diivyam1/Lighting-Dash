@@ -217,6 +217,7 @@
       document.getElementById('pause').classList.add('hidden');
       this.paused = false;
       cancelAnimationFrame(this.rafId);
+      document.getElementById('sim-count').textContent='';
       this.canvas.classList.add('hidden');
       if (this.hud) this.hud.setVisible(false);
       const pillBar = document.getElementById('hud-3d-pills');
@@ -395,6 +396,8 @@
           this.raceTime += frameDt;
         }
 
+        document.getElementById('sim-count').textContent = this.phase==='countdown' ?
+          Math.ceil(this.countdown) : this.raceTime<.75 ? 'GO' : '';
         const stepInfo = this.world.advance(frameDt, (ent, dt) => this._controlsFor(ent, dt));
 
         /* Update all 3D vehicle meshes & visual damage */
@@ -442,7 +445,7 @@
             color: ent.profile.colors.body,
             x: ent.currPose.x,
             z: ent.currPose.z,
-            gapSec: (this.playerEntity.progress.dist - ent.progress.dist) / speedRef
+            gapSec: (sorted[0].progress.dist - ent.progress.dist) / speedRef
           }))
         };
 
