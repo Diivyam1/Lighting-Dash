@@ -426,6 +426,7 @@
         const drops = Math.round(950 * (quality.particles || 1));
         const geo = new THREE.BufferGeometry();
         const pos = new Float32Array(drops * 6);
+        geo.setAttribute('position',new THREE.BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage));
         const seeds = new Float32Array(drops * 4);
         for (let i = 0; i < drops; i++) {
           seeds[i * 4] = (Math.random() - 0.5) * 46;
@@ -433,7 +434,7 @@
           seeds[i * 4 + 2] = (Math.random() - 0.5) * 46;
           seeds[i * 4 + 3] = 26 + Math.random() * 20;
         }
-        const mat = new THREE.LineBasicMaterial({ color: '#bfefff', transparent: true, opacity: 0.65, linewidth: 1 });
+        const mat = new THREE.LineBasicMaterial({ color: '#bfefff', transparent: true, opacity: 0.33, depthWrite:false, linewidth: 1 });
         const lines = new THREE.LineSegments(geo, mat);
         lines.frustumCulled = false;
         group.add(lines);
@@ -483,14 +484,14 @@
         if (!w) return;
         if (w.kind === 'rain') {
           for (let i = 0; i < w.drops; i++) {
-            let y = w.seeds[i * 4 + 1] - w.seeds[i * 4 + 3] * dt * 22;
+            let y = w.seeds[i * 4 + 1] - w.seeds[i * 4 + 3] * dt * .72;
             if (y < 0) y += 26;
             w.seeds[i * 4 + 1] = y;
             const x = c.x + w.seeds[i * 4];
             const z = c.z + w.seeds[i * 4 + 2];
             const o = i * 6;
             w.pos[o] = x; w.pos[o + 1] = c.y - 6 + y; w.pos[o + 2] = z;
-            w.pos[o + 3] = x - 0.16; w.pos[o + 4] = c.y - 6 + y - 1.15; w.pos[o + 5] = z + 0.1;
+            w.pos[o + 3] = x - 0.075; w.pos[o + 4] = c.y - 6 + y - .57; w.pos[o + 5] = z + 0.1;
           }
           w.attr.needsUpdate = true;
         } else if (w.kind === 'snow') {
