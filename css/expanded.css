@@ -1,0 +1,120 @@
+/* Lighting Dash — Phases 2, 6, 7 & 8 UI: catalogue, audio mixer, progression,
+ * race modes, 3D results and performance overlay. */
+
+/* ---------- Shared ---------- */
+.overlay .menu-panel.wide { max-width: 1180px; }
+.menu-hint { color: #9aa7c7; font-size: 12px; margin: 8px 0 0; }
+.badge.warn, .cat-status.warn { background: rgba(251, 146, 60, 0.18); color: #fdba74; border: 1px solid rgba(251, 146, 60, 0.45); }
+.badge.ok, .cat-status.ok { background: rgba(74, 222, 128, 0.16); color: #86efac; border: 1px solid rgba(74, 222, 128, 0.4); }
+.cat-status { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; }
+.home-credits-line { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: center; margin: 10px 0 2px; font-size: 12px; color: #cbd5e1; }
+.home-credits-line b { color: #ffd166; }
+
+/* ---------- Catalogue ---------- */
+#catalogue .cat-layout { display: grid; grid-template-columns: minmax(300px, 1.05fr) minmax(300px, 1fr); gap: 16px; margin-top: 10px; }
+#catalogue .cat-preview-wrap { display: flex; flex-direction: column; gap: 10px; }
+#catalogue-canvas { width: 100%; height: auto; aspect-ratio: 560 / 340; border-radius: 12px; border: 1px solid rgba(125, 227, 255, 0.22); background: #0a0820; display: block; }
+.cat-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.cat-controls .btn.small { padding: 6px 10px; font-size: 11px; }
+.cat-headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 12px; }
+.cat-headline h3 { margin: 0; font-size: 22px; letter-spacing: 0.02em; }
+.cat-meta { color: #9aa7c7; font-size: 12px; }
+.cat-specs, .cat-asset-record { display: grid; gap: 4px; margin-top: 8px; }
+.cat-spec-row, .cat-asset-record > div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; padding: 4px 8px; border-radius: 6px; background: rgba(148, 163, 184, 0.07); }
+.cat-spec-row span, .cat-asset-record span { color: #94a3b8; }
+.cat-spec-row b, .cat-asset-record b { color: #e2e8f0; text-align: right; font-weight: 600; word-break: break-word; }
+.cat-asset-msg { font-size: 12px; color: #fdba74; background: rgba(251, 146, 60, 0.12); border: 1px solid rgba(251, 146, 60, 0.35); border-radius: 8px; padding: 8px 10px; }
+.cat-asset-msg.ok { color: #86efac; background: rgba(74, 222, 128, 0.12); border-color: rgba(74, 222, 128, 0.4); }
+.cat-report { font-size: 12px; color: #cbd5e1; margin-top: 10px; }
+.cat-header-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.cat-count { font-size: 11px; color: #7dd3fc; letter-spacing: 0.08em; }
+#catalogue .garage-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+#catalogue .cat-card { text-align: left; }
+
+/* ---------- Audio settings ---------- */
+#audio-settings .menu-panel { max-width: 560px; }
+.audio-row { display: grid; grid-template-columns: 120px 1fr 56px; align-items: center; gap: 10px; margin: 10px 0; font-size: 13px; }
+.audio-row input[type="range"] { width: 100%; accent-color: #22e3ff; }
+.audio-row output { text-align: right; color: #7dd3fc; font-variant-numeric: tabular-nums; }
+.audio-checks { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 0; font-size: 13px; }
+.audio-checks label { display: flex; align-items: center; gap: 6px; }
+.audio-profile-label { font-size: 12px; color: #9aa7c7; margin: 8px 0 0; line-height: 1.5; }
+.audio-note { font-size: 11px; color: #94a3b8; margin-top: 10px; }
+
+/* ---------- Race modes & progression ---------- */
+#race-modes .menu-panel { max-width: 1080px; }
+.career-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.career-top .career-credits { font-size: 12px; font-weight: 700; color: #ffd166; letter-spacing: 0.08em; }
+.career-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.career-panel { min-height: 220px; }
+#career-mode-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.career-mode-card { text-align: left; cursor: pointer; }
+.career-mode-card.selected { outline: 2px solid #22e3ff; }
+.career-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 14px 0; }
+.career-options label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #94a3b8; letter-spacing: 0.06em; text-transform: uppercase; }
+.career-options select, .career-options input { background: #0f1730; color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 8px; padding: 7px 8px; font-size: 13px; }
+.career-vehicle-line { font-size: 12px; color: #7dd3fc; margin: 4px 0 8px; }
+.upgrade-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.upgrade-row { background: rgba(148, 163, 184, 0.07); border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.upgrade-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.upgrade-pips { display: inline-flex; gap: 4px; }
+.upgrade-pips i { width: 12px; height: 6px; border-radius: 3px; background: rgba(148, 163, 184, 0.3); display: inline-block; }
+.upgrade-pips i.on { background: #22e3ff; }
+.upgrade-effect { font-size: 12px; color: #86efac; }
+.upgrade-tradeoff { font-size: 11px; color: #fdba74; line-height: 1.4; }
+.upgrade-buy-btn { align-self: flex-start; margin-top: 4px; }
+.upgrade-buy-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+.paint-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.paint-label { font-size: 11px; letter-spacing: 0.08em; color: #94a3b8; text-transform: uppercase; }
+.paint-btn { background: rgba(148, 163, 184, 0.12); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 999px; padding: 6px 12px; font-size: 11px; cursor: pointer; }
+.paint-btn.selected { border-color: #22e3ff; color: #7dd3fc; }
+.paint-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.awards-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.awards-stats > div { background: rgba(148, 163, 184, 0.07); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.awards-stats span { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; }
+.awards-stats b { font-size: 16px; color: #e2e8f0; }
+.achievements-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.achievement { border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; opacity: 0.72; }
+.achievement.unlocked { opacity: 1; border-color: rgba(74, 222, 128, 0.5); background: rgba(74, 222, 128, 0.08); }
+.achievement b { font-size: 12px; }
+.achievement span { font-size: 11px; color: #94a3b8; }
+.achievement small { font-size: 10px; color: #7dd3fc; letter-spacing: 0.06em; }
+
+/* ---------- 3D simulator Phase 6/7/8 HUD additions ---------- */
+.sim-drawer-section { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(148, 163, 184, 0.2); }
+.sim-drawer-section h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: 0.08em; color: #7dd3fc; text-transform: uppercase; }
+.sim-row em { color: #7dd3fc; font-style: normal; }
+.sim-perf-report { font-size: 11px; color: #cbd5e1; margin-top: 6px; line-height: 1.4; }
+.sim-mode-badge, .sim-credits-badge { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #e2e8f0; background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(125, 227, 255, 0.35); border-radius: 999px; padding: 6px 10px; }
+.sim-mode-badge { color: #7dd3fc; }
+.sim-credits-badge { color: #ffd166; }
+#sim-perf { position: fixed; left: 12px; bottom: 12px; z-index: 45; font-size: 11px; font-variant-numeric: tabular-nums; color: #bae6fd; background: rgba(3, 8, 22, 0.7); border: 1px solid rgba(125, 227, 255, 0.22); border-radius: 8px; padding: 5px 8px; pointer-events: none; }
+.sim-mode-msg { position: fixed; top: 16%; left: 50%; transform: translateX(-50%); z-index: 60; padding: 8px 18px; border-radius: 999px; background: rgba(3, 8, 22, 0.86); border: 1px solid rgba(125, 227, 255, 0.4); color: #e2e8f0; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; opacity: 0; transition: opacity 0.2s; pointer-events: none; text-align: center; }
+.sim-mode-msg.show { opacity: 1; }
+.sim-mode-msg.warn { border-color: rgba(251, 146, 60, 0.8); color: #fdba74; }
+#sim-drift { position: fixed; right: 16px; top: 22%; z-index: 46; padding: 8px 12px; border-radius: 10px; background: rgba(3, 8, 22, 0.8); border: 1px solid rgba(125, 227, 255, 0.35); color: #7cf03d; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; }
+
+/* ---------- 3D results ---------- */
+#sim-results .menu-panel { max-width: 760px; }
+.sim-results-rewards { margin: 8px 0 12px; font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+.sim-reward-line b { color: #ffd166; font-size: 15px; }
+.sim-ach-bonus { color: #86efac; }
+.sim-reward-tag { color: #7dd3fc; font-weight: 700; letter-spacing: 0.06em; font-size: 11px; }
+.sim-reward-tag.ach { color: #86efac; }
+#sim-results tr.eliminated td { color: #fdba74; }
+#sim-results td:last-child, #sim-results th:last-child { color: #ffd166; }
+#sim-champ-standings { margin: 10px 0; font-size: 12px; }
+#sim-champ-standings h3 { margin: 0 0 6px; font-size: 13px; color: #7dd3fc; letter-spacing: 0.06em; }
+.sim-champ-grid { display: grid; gap: 4px; }
+.sim-champ-row { display: flex; justify-content: space-between; padding: 4px 8px; border-radius: 6px; background: rgba(148, 163, 184, 0.07); }
+.sim-champ-row.you { outline: 1px solid rgba(125, 227, 255, 0.5); }
+.sim-champ-done { margin-top: 8px; font-weight: 700; color: #ffd166; letter-spacing: 0.06em; }
+
+/* ---------- Home actions additions ---------- */
+#home .home-actions { flex-wrap: wrap; }
+#home .home-actions .btn.small { padding: 8px 14px; font-size: 12px; }
+
+@media (max-width: 860px) {
+  #catalogue .cat-layout { grid-template-columns: 1fr; }
+  .audio-row { grid-template-columns: 96px 1fr 44px; }
+}
