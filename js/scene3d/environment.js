@@ -153,10 +153,15 @@
       const cur = this.current;
       if (cur && cur.group && cur.group.parent) {
         cur.group.parent.remove(cur.group);
+        const textures = new Set();
         cur.group.traverse(function (o) {
+          if (o.material?.map) textures.add(o.material.map);
+          if (o.material?.emissiveMap) textures.add(o.material.emissiveMap);
+          if (o.isInstancedMesh) o.dispose();
           if (o.geometry && o.geometry.dispose) o.geometry.dispose();
           if (o.material && o.material.dispose) o.material.dispose();
         });
+        for(const texture of textures) texture.dispose();
       }
       this.current = null;
     },
@@ -206,6 +211,8 @@
       };
 
       /* ---------- Ocean plane (Aurora Coast) ---------- */
+      // The land plane used to cover the entire ocean surface.
+      if (sceneMgr.ground) sceneMgr.ground.visible = !identity.props.ocean;
       if (identity.props.ocean) {
         try {
           const oceanMat = new THREE.MeshStandardMaterial({

@@ -28,15 +28,27 @@
     const T=mgr.THREE, id=env.identity, group=env.group;
     const mode=$('sim-time').value, effects=mgr.quality.effects>0;
     const horizon=new T.Color(), zenith=new T.Color();
+    const sunRay = new T.Vector3();
     const sky=new T.Mesh(new T.SphereGeometry(1170,32,18),new T.ShaderMaterial({
       side:T.BackSide,depthWrite:false,
-      uniforms:{topColor:{value:zenith},lowColor:{value:horizon}},
+      uniforms:{topColor:{value:zenith},lowColor:{value:horizon},sunRay:{value:sunRay},
+        daylight:{value:1},visibility:{value:1-id.rain*.87}},
       vertexShader:'varying vec3 ray; void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:`varying vec3 ray; uniform vec3 topColor,lowColor;
+      fragmentShader:`varying vec3 ray; uniform vec3 topColor,lowColor,sunRay;
+        uniform float daylight,visibility;
         void main(){
           vec3 d=normalize(ray);
           float f=pow(max(0.,d.y),.52);
-          gl_FragColor=vec4(mix(lowColor,topColor,f),1.);
+          vec3 color=mix(lowColor,topColor,f);
+          float spot=max(0.,dot(d,sunRay));
+          vec3 tint=mix(vec3(.54,.7,1.),vec3(1.,.81,.54),daylight);
+          color+=tint*visibility*(.22+.78*daylight)*
+            (pow(spot,25.)*.32+pow(spot,390.)*1.2+smoothstep(.99976,.99982,spot)*3.);
+          vec3 cell=floor(d*260.);
+          float seed=fract(sin(dot(cell,vec3(12.76,27.51,18.2)))*4387.91);
+          float star=1.-smoothstep(.06,.33,length(fract(d*260.)-.5));
+          color+=vec3(.9,.92,1.)*max(0.,seed-.983)*80.*star*(1.-daylight)*visibility*f;
+          gl_FragColor=vec4(color,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`
@@ -53,7 +65,14 @@
     const positions=new Float32Array(count*3).fill(-5000);
     const mist=new T.BufferGeometry();
     mist.setAttribute('position',new T.BufferAttribute(positions,3));
-    const spray=new T.Points(mist,new T.PointsMaterial({size:.105,color:0xc4d8e7,transparent:true,opacity:.45,depthWrite:false}));
+    const rgba=new Uint8Array(32*32*4).fill(255);
+    for(let i=0;i<1024;i++){
+      const r=Math.hypot(i%32-15.5,Math.floor(i/32)-15.5)/16;
+      rgba[i*4+3]=Math.round(255*Math.max(0,1-r*r)**3);
+    }
+    const soft=new T.DataTexture(rgba,32,32);
+    soft.needsUpdate=true;
+    const spray=new T.Points(mist,new T.PointsMaterial({size:.48,map:soft,color:0xc4d8e7,transparent:true,opacity:.22,depthWrite:false}));
     spray.frustumCulled=false;
     spray.visible=effects && !!id.rain;
     group.add(spray);
@@ -66,6 +85,11 @@
       elapsed+=dt;
       const solar=mode==='day'?1:mode==='night'?-1:Math.sin((elapsed/210+phase)*Math.PI*2);
       const day=Math.max(0,Math.min(1,.5+solar*1.3));
+      const angle=mode==='cycle'?(elapsed/210+phase)*Math.PI*2:mode==='night'?4.22:1.09;
+      sunRay.set(Math.cos(angle),.09+.76*Math.abs(Math.sin(angle)),.4).normalize();
+      sky.material.uniforms.daylight.value=day;
+      mgr.sun.position.copy(c).addScaledVector(sunRay,220);
+      mgr.sun.target.position.copy(c);
       const sunset=Math.pow(1-Math.abs(solar),5);
       const p=motion.player?.body;
       if(effects && id.lightning && !reduced.matches && $('sim-flashes').value==='on' && elapsed>strike){
