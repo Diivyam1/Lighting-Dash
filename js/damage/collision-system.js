@@ -482,7 +482,7 @@
         /* barrierDist is signed clearance from vehicle center to barrier wall */
         penetration = extProj - q.barrierDist;
       } else if (Number.isFinite(q.centerOffset)) {
-        const extProj = obb.halfW;
+        const extProj = projectExtent(obb, 1, 0);
         const absOff = Math.abs(q.centerOffset);
         if (absOff + extProj > barrierHalf) {
           penetration = (absOff + extProj) - barrierHalf;
