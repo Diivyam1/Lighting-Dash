@@ -23,13 +23,13 @@
     activeId = id;
     if (handle) {
       rig.remove(handle.root);
-      handle.root.traverse(o=>{if(o.isMesh)o.material.dispose();});
+      handle.dispose();
       handle = null;
     }
     try {
       const next = await LD.GarageModel.load(T,id);
       if (id !== activeId) {
-        next.root.traverse(o=>{if(o.isMesh)o.material.dispose();});
+        next.dispose();
         return;
       }
       handle = next;

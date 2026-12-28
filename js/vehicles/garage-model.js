@@ -8,7 +8,10 @@
     if (!cache.has(id)) {
       cache.set(id,new GLTFLoader().loadAsync(vehicle.asset.glb).catch(err => { cache.delete(id); throw err; }));
     }
-    const model = (await cache.get(id)).scene.clone(true);
+    const source=(await cache.get(id)).scene;
+    const model = source.clone(true);
+    const shared = new Set();
+    source.traverse(o=>{ if(o.isMesh) shared.add(o.geometry); });
     const root = new T.Group(), bodyGroup = new T.Group(), exterior = new T.Group();
     root.add(bodyGroup);
     bodyGroup.add(exterior);
@@ -24,7 +27,7 @@
       mat.side = T.DoubleSide;
       if (mat.name === 'Enamel') {
         bodyPanels.front = o;
-        if (racing) o.geometry = o.geometry.clone();
+        // VisualDamage makes a private copy when a panel first deforms.
       }
       if (mat.name === 'Stop') lights.taillightL = o;
       if (mat.name === 'DRL') lights.headlightL = o;
@@ -63,7 +66,18 @@
         limb(knee,[s*.205,.392,-.157],.073);
       }
     }
-    return {root,bodyGroup,exterior,lights,bodyPanels,wheels,originalPositions:new Map(),garage:true};
+    function dispose(){
+      const local=new Set();
+      root.traverse(o=>{
+        if(o.geometry && !shared.has(o.geometry)) local.add(o.geometry);
+        if(o.material) for(const m of [o.material].flat()) {
+          local.add(m);
+          if(m.map?.isCanvasTexture && !m.userData._scuffApplied) local.add(m.map);
+        }
+      });
+      for(const resource of local) resource.dispose();
+    }
+    return {root,bodyGroup,exterior,lights,bodyPanels,wheels,originalPositions:new Map(),garage:true,dispose};
   }
   LD.GarageModel = {load};
 })();

@@ -101,7 +101,7 @@
       return threeOk;
     }
 
-    async startRace(circuitIndex, vehicleId) {
+    async startRace(circuitIndex, vehicleId, fieldSize = 5) {
       this.circuitIndex = circuitIndex || 0;
       this.vehicleId = Vehicles.PROFILES[vehicleId] ? vehicleId : 'vortex-gt';
 
@@ -119,7 +119,10 @@
       this.world.trackLengthM = this.trackData.length;
 
       /* Clear previous meshes/entities */
-      this.meshes.forEach((m) => this.sceneMgr.scene.remove(m.root));
+      this.meshes.forEach(m => {
+        this.sceneMgr.scene.remove(m.root);
+        m.dispose?.();
+      });
       this.meshes.clear();
       if (this.cockpitHandle && this.cockpitHandle.group && this.cockpitHandle.group.parent) {
         this.cockpitHandle.group.parent.remove(this.cockpitHandle.group);
@@ -128,9 +131,9 @@
       this.world.clear();
       this.effects.clear();
 
-      /* Spawn player on grid slot 5 (back of 6-car pack for exciting overtakes) */
-      const playerSlot = 5;
-      const pSpawn = this.trackData.getSpawnPose(playerSlot, 6);
+      // Keep the grid compact in solo and small-field events.
+      const playerSlot = clamp(Math.floor(fieldSize),0,5);
+      const pSpawn = this.trackData.getSpawnPose(playerSlot, playerSlot+1);
       this.playerEntity = this.world.spawnVehicle({
         id: 'player', name: 'YOU', isPlayer: true, vehicleId: this.vehicleId,
         x: pSpawn.x, y: pSpawn.y, z: pSpawn.z, yaw: pSpawn.yaw, s: pSpawn.s
@@ -143,11 +146,10 @@
 
       /* Match rivals to the selected class */
       let aiIdx = 0;
-      for (let slot = 0; slot < 6; slot++) {
-        if (slot === playerSlot) continue;
+      for (let slot = 0; slot < playerSlot; slot++) {
         const ai = {...AI_LINEUP[aiIdx], id: LD.Fleet.rival(aiIdx).id};
         aiIdx++;
-        const sp = this.trackData.getSpawnPose(slot, 6);
+        const sp = this.trackData.getSpawnPose(slot, playerSlot+1);
         const ent = this.world.spawnVehicle({
           id: 'ai-' + aiIdx, name: ai.name, isPlayer: false, vehicleId: ai.id,
           x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw, s: sp.s

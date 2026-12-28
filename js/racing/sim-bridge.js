@@ -473,7 +473,7 @@
       const cfg = options && options.__config
         ? options.__config
         : Modes.configFor((options && options.modeId) || 'quick', Object.assign({}, options || {}, { circuitIndex: circuitIndex }));
-      const ok = await origStart.call(this, circuitIndex, vehicleId);
+      const ok = await origStart.call(this, circuitIndex, vehicleId, cfg.aiCount);
       if (!ok) return ok;
       try {
         beginSession(this, cfg, this.vehicleId || vehicleId, options || {});
@@ -489,7 +489,7 @@
       const out = Object.assign({}, ctrl || {});
       const st = session.director.stateOf(entity);
       if (st && st.eliminated) {
-        return { throttle: 0, brake: 1, steer: 0, absEnabled: true, tcEnabled: true, ruleset: LD.Sim.CONSTANTS.RULESET.SIMULATOR };
+        return { throttle: 0, brake: 1, steer: 0, manualTransmission: true, absEnabled: true, tcEnabled: true, ruleset: LD.Sim.CONSTANTS.RULESET.SIMULATOR };
       }
       const ai = entity.aiDef || {};
       /* Driving style: braking points and throttle application. */
