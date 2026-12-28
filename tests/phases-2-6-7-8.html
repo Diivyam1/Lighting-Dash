@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lighting Dash — Acceptance Tests (Phases 2, 6, 7 &amp; 8)</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #09061a; color: #e2e8f0; margin: 24px; line-height: 1.5; }
+  h1 { color: #38bdf8; margin-bottom: 6px; }
+  .summary { margin: 12px 0 20px; padding: 12px 16px; border-radius: 10px; background: #13102b; border: 1px solid #334155; }
+  .pass { color: #4ade80; font-weight: 700; }
+  .fail { color: #f87171; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; background: #0f172a; border-radius: 8px; overflow: hidden; }
+  th, td { padding: 8px 12px; border-bottom: 1px solid #1e293b; text-align: left; font-size: 13px; font-variant-numeric: tabular-nums; vertical-align: top; }
+  th { color: #94a3b8; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; }
+</style>
+</head>
+<body>
+<h1>Lighting Dash — Acceptance Tests (Phases 2, 6, 7 &amp; 8)</h1>
+<p>Runs registry, audio profile, graphics settings, environment, progression, race-rules and mode checks. Local save data is snapshotted and restored.</p>
+<div id="summary" class="summary">Running...</div>
+<table id="results">
+  <thead><tr><th>Phase</th><th>Test</th><th>Status</th><th>Measured Details</th></tr></thead>
+  <tbody></tbody>
+</table>
+
+<script src="../js/config.js"></script>
+<script src="../js/utils.js"></script>
+<script src="../js/sim/constants.js"></script>
+<script src="../js/sim/vehicles.js"></script>
+<script src="../js/vehicles/catalogue-data.js"></script>
+<script src="../js/vehicles/registry.js"></script>
+<script src="../js/vehicles/preview.js"></script>
+<script src="../js/audio/audio-director.js"></script>
+<script src="../js/scene3d/graphics-settings.js"></script>
+<script src="../js/scene3d/environment.js"></script>
+<script src="../js/scene3d/track-3d.js"></script>
+<script src="../js/scene3d/scene-manager.js"></script>
+<script src="../js/racing/progression.js"></script>
+<script src="../js/racing/race-modes.js"></script>
+<script src="../js/racing/race-director.js"></script>
+<script src="../js/racing/sim-bridge.js"></script>
+<script src="phases-2-6-7-8.js"></script>
+</body>
+</html>
