@@ -113,7 +113,7 @@
           ]);
           this.composer = new EC.EffectComposer(this.renderer);
           this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
-          if (quality.shadows) {
+          if (quality.shadows && quality.id==='ultra') {
             const ssao = new SSAOP.SSAOPass(this.scene, this.camera, window.innerWidth, window.innerHeight);
             ssao.kernelRadius = 8;
             ssao.minDistance = 0.005;
@@ -401,7 +401,7 @@
 
     render() {
       if (!this.ready) return;
-      if (this._hasComposer && this.composer) {
+      if (this._hasComposer && this.composer && this.quality.effects && this.quality.id !== 'low') {
         this.composer.render();
       } else {
         this.renderer.render(this.scene, this.camera);
