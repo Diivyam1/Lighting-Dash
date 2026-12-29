@@ -193,12 +193,11 @@
     const interior = app.controls.settings.cameraMode === LD.Sim.CONSTANTS.CAMERA_MODE.COCKPIT;
     audio.setInterior(interior);
     if (tel) {
-      let slip = 0;
-      if (tel.wheels) {
-        tel.wheels.forEach(function (w) {
-          slip = Math.max(slip, clamp(Math.abs(w.slipRatio || 0) * 1.3, 0, 1));
-          if (w.skid) slip = Math.max(slip, clamp(w.skid, 0, 1));
-        });
+      let slip=0, surface='asphalt';
+      for(const w of pEnt.dyn.wheels)if(w.grounded){
+        const scrub=Math.max(Math.abs(w.slipAngle)/.2,Math.abs(w.slipRatio)/.24);
+        slip=Math.max(slip,clamp((scrub-.46)/.83,0,1));
+        if(w.surface!=='asphalt')surface=w.surface;
       }
       const maxKmh = Math.max(80, pEnt.profile.maxSpeedKmh || 300);
       audio.updateDrive({
@@ -209,7 +208,7 @@
         braking: app.controls.brakeVal,
         gear: tel.gear,
         speedPct: clamp(tel.speedKmh / maxKmh, 0, 1.25),
-        slip: slip,
+        slip, surface, boostPressure:tel.boost?.pressure,
         boosting: !!tel.nitroActive,
         overRev: !!tel.overRev,
         limiterCut: !!tel.limiterCut
