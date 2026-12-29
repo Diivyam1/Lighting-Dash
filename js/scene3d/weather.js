@@ -159,6 +159,10 @@
       mgr.hemi.color.copy(horizon).lerp(cloud,.55);
       mgr.hemi.intensity=1.12+day*.81+flash*1.8;
       env.daylight=day;
+      if (mgr.bloom) {
+        mgr.bloom.threshold=.91+day*.52;
+        mgr.bloom.strength=.38-day*.21;
+      }
       mgr.rim.intensity=1.28-day*.64;
       mgr.rim.color.set(0xb7dcff);
       mgr.sun.intensity=(1.32+day*1.85)*(1-id.rain*.62)+flash*3;

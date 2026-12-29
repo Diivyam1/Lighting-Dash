@@ -304,7 +304,7 @@
     group.add(road);
 
     for (const side of [-1,1]) {
-      const edge = makeRibbon(side*(rhw-.31),side*(rhw-.15),.012,'#f8f8ed',.62,0);
+      const edge = makeRibbon(side*(rhw-.31),side*(rhw-.15),.012,'#d8d8cf',.78,0);
       edge.material.polygonOffset = true;
       edge.material.polygonOffsetFactor = -1;
       group.add(edge);
@@ -313,7 +313,7 @@
     // Offset the two endpoints independently so curbs and barriers follow
     // the inner and outer radii of bends without gaps or overhangs.
     const painted = new THREE.MeshStandardMaterial({color:pal.light.rumble,roughness:.58});
-    const white = new THREE.MeshStandardMaterial({color:0xe7e6dc,roughness:.67});
+    const white = new THREE.MeshStandardMaterial({color:0xcacac4,roughness:.78});
     const steel = new THREE.MeshStandardMaterial({color:0x89919a,roughness:.47,metalness:.52});
     const wall = new THREE.MeshStandardMaterial({color:0x38404b,roughness:.68});
     const band = new THREE.MeshBasicMaterial({color:pal.dark.rumble});
