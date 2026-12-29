@@ -133,7 +133,7 @@
         });
 
         /* Reusable 2 s white-noise buffer. */
-        const len = Math.floor(ctx.sampleRate * 2);
+        const len = Math.floor(ctx.sampleRate * 5);
         const buf = ctx.createBuffer(1, len, ctx.sampleRate);
         const data = buf.getChannelData(0);
         for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
@@ -394,6 +394,7 @@
       const p = this.profile;
       const t = ctx.currentTime;
       this.running = true;
+      this.silenced=false;
       this.lastGear = null;
       this.lastThrottle = 0;
 
@@ -499,6 +500,7 @@
     _teardownEngineVoice() {
       if (!this.ctx || !this.graph || !this.graph.engine) return;
       const v = this.graph.engine;
+      this.silenceEngine();
       const t = this.ctx.currentTime;
       try {
         v.oscillators.forEach((o) => { if (o.stop) o.stop(t + 0.12); });
@@ -567,6 +569,7 @@
      */
     updateDrive(state) {
       if (!this.ctx || !this.graph || !this.graph.engine) return;
+      this.silenced=false;
       const v = this.graph.engine;
       const p = this.profile;
       const ctx = this.ctx;
@@ -993,7 +996,12 @@
     }
 
     silenceEngine() {
-      if (!this.ctx) return;
+      if (!this.ctx || this.silenced) return;
+      this.silenced=true;
+      for(const voice of this.opponents.values())
+        voice.gain.gain.setTargetAtTime(.0001,this.ctx.currentTime,.025);
+      for(const name of ['turbo','supercharger'])
+        this.graph?.engine?.[name]?.gain.gain.setTargetAtTime(.0001,this.ctx.currentTime,.025);
       const t = this.ctx.currentTime;
       if (this.graph && this.graph.engine) {
         this.graph.engine.layers.forEach((l) => l.gain.gain.setTargetAtTime(0.0001, t, 0.05));
@@ -1024,21 +1032,17 @@
       this.silenceEngine();
       const t = this.ctx.currentTime;
       const g = this.graph;
+      this.graph=null;
+      this.shiftCount=0;
+      this.lastGear=null;
+      this.opponents.forEach(voice=>this._releaseOpponent(voice));
+      this.opponents.clear();
       const stopAll = () => {
         try {
           g.sources.forEach((s) => { if (s.stop) s.stop(); if (s.disconnect) s.disconnect(); });
           if (g.engine) g.engine.oscillators.forEach((o) => { if (o.stop) o.stop(); if (o.disconnect) o.disconnect(); });
         } catch (e) { /* ignore */ }
-        this.opponents.forEach((voice) => {
-          try { voice.osc.stop(); voice.osc2.stop(); voice.gain.disconnect(); if (voice.pan) voice.pan.disconnect(); } catch (e) { /* ignore */ }
-        });
-        this.opponents.clear();
-        if (this.graph === g) {
-          this.graph = null;
-          this.running = false;
-        }
-        this.shiftCount = 0;
-        this.lastGear = null;
+
       };
       /* Let the short shutdown tail play, then release nodes. */
       setTimeout(stopAll, 520);

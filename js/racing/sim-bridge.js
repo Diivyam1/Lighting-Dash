@@ -162,6 +162,7 @@
     /* Audio: vehicle-specific profile, environment and clean start. */
     const audio = LD.getAudio();
     if (audio) {
+      if(audio.running) audio.stopRace();
       audio.setVehicle(profile);
       audio._richMode = true;
       audio.startRace();
