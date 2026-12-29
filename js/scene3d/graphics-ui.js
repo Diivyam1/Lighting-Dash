@@ -33,6 +33,7 @@
     set('sim-grade-sharpen', 'value', s.gradeSharpen != null ? s.gradeSharpen : 0);
     set('sim-bloom', 'value', s.bloom != null ? s.bloom : 0.8);
     set('sim-fog', 'checked', s.volumetric !== false);
+    set('sim-auto-optimize', 'checked', s.autoOptimize !== false);
     const gradeLbl = $('sim-grade-val');
     if (gradeLbl) gradeLbl.textContent = Number(s.grade != null ? s.grade : 1).toFixed(2) + 'x';
     const tempLbl = $('sim-temp-val');
@@ -181,6 +182,10 @@
       const input = $('sim-'+name);
       input?.addEventListener('change', () => applyPatch(simApp(),{[name]:input.checked}));
     }
+    const fog = $('sim-fog');
+    if (fog) fog.addEventListener('change', () => applyPatch(simApp(), {volumetric: fog.checked}));
+    const ao = $('sim-auto-optimize');
+    if (ao) ao.addEventListener('change', () => applyPatch(simApp(), {autoOptimize: ao.checked}));
     const grade = $('sim-grade');
     if (grade) {
       const gradeLbl = $('sim-grade-val');

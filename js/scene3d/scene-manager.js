@@ -139,6 +139,8 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
         this.bloomUser = 0.8;
 
         this.ready = true;
+      this._autoLocked = false;
+      this._autoFrames = 0;
         this._prefs = prefs;
         return true;
       } catch (err) {
@@ -460,6 +462,16 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
 
     render() {
       if (!this.ready) return;
+      const q = this.quality || {};
+      if (q.autoOptimize !== false && !this._autoLocked) {
+        this._autoFrames++;
+        const perf = this.getPerfStats();
+        if (perf && perf.fps && perf.fps < 40 && this._autoFrames > 180 && (q.resolutionScale || 1) > 0.6) {
+          const next = Math.max(0.6, (q.resolutionScale || 1) - 0.1);
+          this._autoLocked = true;
+          this.applyGraphics({ resolutionScale: next });
+        }
+      }
       if (this.reflection) {
         this.reflection.setWetness(this.identity ? this.identity.wetness : 0);
         this.reflection.render();
