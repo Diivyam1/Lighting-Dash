@@ -115,6 +115,7 @@
       this.clearTouch();
       this.throttleVal = this.brakeVal = this.steerVal = 0;
       this.padUp = this.padDown = false;
+      this.padArmed = false;
     }
 
     clearTouch() {
@@ -173,7 +174,7 @@
           if (!e.repeat) this._dispatchEdgeActions(e.code);
           return;
         }
-        if (LD.simApp.paused) return;
+        if (LD.simApp.paused || (e.repeat && !this.down.has(e.code))) return;
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
           e.preventDefault();
         }
@@ -188,12 +189,16 @@
         this.down.delete(e.code);
       });
 
-      window.addEventListener('blur', () => this.release());
+      window.addEventListener('blur', () => {
+        this.release();
+        const app=LD.simApp;
+        if(app?.active && !app.paused && !app.tuning && ['countdown','racing'].includes(app.phase)) this.onAction?.('pause');
+      });
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) return;
         this.release();
         const app = LD.simApp;
-        if (app?.active && !app.paused && ['countdown','racing'].includes(app.phase)) {
+        if (app?.active && !app.paused && !app.tuning && ['countdown','racing'].includes(app.phase)) {
           this.onAction?.('pause');
         }
       });
@@ -250,7 +255,13 @@
      */
     sample(dt) {
       const s = this.setup || this.settings;
-      const gp = this._pollGamepad();
+      let gp = this._pollGamepad();
+      if (!gp) this.padArmed=false;
+      if (gp && !this.padArmed) {
+        this.padArmed=Math.abs(gp.steer)<=s.steerDeadzone && gp.throttle<=.04 && gp.brake<=.04 &&
+          !gp.shiftUp && !gp.shiftDown && !gp.nitro && !gp.handbrake;
+        gp=null;
+      }
 
       const keyThrottle = this._isDown('throttle') || this.touch.throttle ? 1 : 0;
       const keyBrake = this._isDown('brake') || this.touch.brake ? 1 : 0;
@@ -258,14 +269,20 @@
                        (this._isDown('steerLeft') || this.touch.steerLeft ? 1 : 0);
 
       /* Progressive ramping for digital keys so vehicles feel smooth, not jerky. */
-      const tTarget = gp ? Math.max(keyThrottle, gp.throttle) : keyThrottle;
-      const bTarget = gp ? Math.max(keyBrake, gp.brake) : keyBrake;
+      const pedal=v=>clamp((v-.04)/.96,0,1);
+      const digital=keyThrottle || keyBrake;
+      const bTarget=digital ? keyBrake : pedal(gp?.brake||0);
+      const tTarget=bTarget ? 0 : digital ? keyThrottle : pedal(gp?.throttle||0);
+      if (bTarget) this.throttleVal=0;
+      if (tTarget) this.brakeVal=0;
       this.throttleVal += (tTarget - this.throttleVal) * Math.min(1, dt * (tTarget > this.throttleVal ? s.throttleRamp : 12));
       this.brakeVal += (bTarget - this.brakeVal) * Math.min(1, dt * (bTarget > this.brakeVal ? this.settings.brakeRamp : 14));
 
       // A controller resting slightly off centre must not suppress keys or touch.
       const analog = clamp(applyDeadzone(gp?.steer || 0, s.steerDeadzone, this.settings.steerGamma), -1, 1);
-      const target = keySteer || analog;
+      const digitalSteer=this._isDown('steerRight') || this._isDown('steerLeft') ||
+        this.touch.steerRight || this.touch.steerLeft;
+      const target = digitalSteer ? keySteer : analog;
       // Sensitivity changes time to lock. A key always retains full authority.
       const recenter = !target || target * this.steerVal < 0;
       const rate = recenter ? 19 : (keySteer ? 6.4 : 15) * s.steerSensitivity;
@@ -286,8 +303,8 @@
         steer: clamp(this.steerVal, -1, 1),
         handbrake: this._isDown('handbrake') || !!this.touch.handbrake || !!(gp && gp.handbrake),
         clutch: this._isDown('clutch'),
-        shiftUp: !!shiftUp,
-        shiftDown: !!shiftDown,
+        shiftUp: !!shiftUp && !shiftDown,
+        shiftDown: !!shiftDown && !shiftUp,
         drs: this._isDown('drs'),
         nitro: this._isDown('nitro') || !!this.touch.nitro || !!(gp && gp.nitro),
         manualTransmission: s.manualTransmission,

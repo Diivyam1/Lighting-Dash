@@ -87,6 +87,8 @@ for(const slot of [0,1,2]){
   LD.Setups.save(machine,slot,{});
   LD.Setups.apply(app,machine);
   controls.release();
+  assert.equal(sample().steer,0,'held stick must rearm at neutral');
+  gamepad.axes[0]=0; sample(); gamepad.axes[0]=.63;
   key('KeyS');
   const pedal=sample();
   assert(pedal.brake>0 && pedal.brake<1);

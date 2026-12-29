@@ -87,6 +87,7 @@
         progress: { s: opts.s || 0, lap: 0, dist: 0, lapStart: 0, bestLap: null, lastLap: null, finished: false, finishTime: null },
         stuckTimer: 0
       };
+      Object.defineProperty(entity,'isPlayer',{value:!!opts.isPlayer,writable:false,configurable:false});
       this.entities.push(entity);
       this.entityMap.set(entity.id, entity);
       return entity;
@@ -101,12 +102,13 @@
       this.accumulator += clampedDt;
       let steps = 0;
 
-      while (this.accumulator >= this.fixedDt && steps < C.MAX_SUBSTEPS) {
+      while (this.accumulator + 1e-12 >= this.fixedDt && steps < C.MAX_SUBSTEPS) {
         this._stepOnce(this.fixedDt, controlsProvider);
         this.accumulator -= this.fixedDt;
         steps++;
       }
-      if (steps >= C.MAX_SUBSTEPS) this.accumulator = 0;
+      this.accumulator = Math.max(0,this.accumulator);
+      if (steps >= C.MAX_SUBSTEPS) this.accumulator %= this.fixedDt;
 
       const alpha = clamp(this.accumulator / this.fixedDt, 0, 1);
       return { steps: steps, alpha: alpha };

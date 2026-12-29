@@ -474,7 +474,7 @@
       const cfg = options && options.__config
         ? options.__config
         : Modes.configFor((options && options.modeId) || 'quick', Object.assign({}, options || {}, { circuitIndex: circuitIndex }));
-      const ok = await origStart.call(this, circuitIndex, vehicleId, cfg.aiCount);
+      const ok = await origStart.call(this, circuitIndex, vehicleId, cfg.aiCount, options?.spectate===true);
       if (!ok) return ok;
       try {
         beginSession(this, cfg, this.vehicleId || vehicleId, options || {});
@@ -486,7 +486,7 @@
 
     proto._controlsFor = function (entity, dt) {
       const ctrl = origControls.call(this, entity, dt);
-      if (!session || session.app !== this || !entity || entity.isPlayer) return ctrl;
+      if (!session || session.app !== this || !entity || entity.isPlayer || entity===this.playerEntity || !entity.aiDef) return ctrl;
       const out = Object.assign({}, ctrl || {});
       const st = session.director.stateOf(entity);
       if (st && st.eliminated) {

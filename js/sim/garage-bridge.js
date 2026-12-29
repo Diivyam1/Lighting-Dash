@@ -90,13 +90,8 @@
     window.LD.simApp = simApp;
 
     if (new URLSearchParams(location.search).get('demo') === '1') {
-      let tries = 0;
-      const timer = setInterval(() => {
-        tries++;
-        if (!LD.simApp || LD.simApp.active || LD.simApp._starting) return;
-        if (tries > 30) { clearInterval(timer); return; }
-        LD.simApp.startDemo(0, 6);
-      }, 400);
+      // Launch once after all UI handlers are installed. Never retry over a race.
+      setTimeout(()=>{ if(!simApp.active && !simApp._starting) simApp.startDemo(); },0);
     }
 
     const getSelectedVehicle = () => {

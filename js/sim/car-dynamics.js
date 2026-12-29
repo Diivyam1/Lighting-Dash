@@ -120,7 +120,8 @@
     const rate = Math.abs(steerInput) > Math.abs(carState.steerAngle / Math.max(0.01, maxSteerRad))
       ? steerCfg.rate : steerCfg.returnRate;
     carState.steerAngle += (targetSteer - carState.steerAngle) * Math.min(1, dt * rate * (controls.player ? (rate === steerCfg.returnRate ? 1.9 : 1.38) : 1));
-    const damagedSteer = carState.steerAngle + ((dmg.steeringPull || 0) * 0.085);
+    if (!steerInput && Math.abs(carState.steerAngle)<1e-5) carState.steerAngle=0;
+    const damagedSteer = carState.steerAngle * (1 - .22*Math.abs(dmg.steeringPull || 0));
 
     /* --- 2. DRS flap (Formula 1 only, above 140 km/h with throttle open) --- */
     const wantDrs = aeroCfg.drsAvailable && controls.drs && controls.throttle > 0.5 && vFwd > 38 && Math.abs(steerInput) < 0.35;
@@ -182,7 +183,7 @@
       const baseLoad = (w.isFront ? (weightF + dfFront - longTransfer) : (weightR + dfRear + longTransfer)) * 0.5;
       const latSign = w.isLeft ? 1 : -1;
       const arbForce = (w.isFront ? arbF : arbR) * (w.isLeft ? 1 : -1);
-      const cornerSusp = (w.compression - susp.travel * 0.25) * k * 0.22 + compVel * c * 0.14;
+      const cornerSusp = (w.compression - Math.min(.06,susp.travel*.4)) * k * 0.22 + compVel * c * 0.14;
       const load = baseLoad + latSign * (w.isFront ? latTransferF : latTransferR) + arbForce * 0.35 + cornerSusp;
       w.normalLoad = w.grounded ? Math.max(0, load) : 0;
     }
@@ -243,7 +244,7 @@
       const vWheelLat = -wxVelFwd * sinD + wxVelLat * cosD;
 
       /* Slip angle with low-speed stabilization to prevent singularities at standstill */
-      const denom = Math.max(Math.abs(vWheelLong), 1.4);
+      const denom = Math.max(Math.abs(vWheelLong), vehicle.tire.B * vehicle.tire.C * C.GRAVITY * vehicle.tire.peakMu * dt * 2.5);
       let slipAngle = Math.atan2(vWheelLat, denom);
       if (w.isFront && vehicle.tire.understeerBias) {
         slipAngle *= (1 - vehicle.tire.understeerBias * 0.45);
@@ -255,54 +256,18 @@
       let brakeF = brakeMul * cornerBrakeMax;
       if (handbrakeOn && !w.isFront) brakeF = Math.max(brakeF, brakeCfg.handbrakeRear * 0.5);
 
-      const maxGrip = Math.max(10, w.normalLoad * vehicle.tire.peakMu * surf.grip);
-      let reqLong = driveF - (Math.abs(vWheelLong) > 0.15 ? Math.sign(vWheelLong) * brakeF : 0);
-
-      /* Longitudinal slip ratio estimate from requested force vs available grip */
-      let slipRatio = clamp(reqLong / Math.max(maxGrip * 1.15, 1), -1.5, 1.5);
-      if (handbrakeOn && !w.isFront && Math.abs(vWheelLong) > 0.6) {
-        slipRatio = -Math.sign(vWheelLong) * 0.85;
-      }
-
-      /* ABS: pulse brake force if lockup slip threshold exceeded */
-      if (absEnabled && brakeMul > 0.25 && !handbrakeOn && slipRatio < -0.24 && Math.abs(vWheelLong) > 2.5) {
-        absTriggered = true;
-        slipRatio = -0.16;
-        if (controls.player) reqLong = Math.max(reqLong, -maxGrip * (controls.grip ?? 1) * .9);
-        else reqLong *= .68;
-      }
-
-      /* TC: cut throttle drive if wheelspin slip threshold exceeded */
-      if (tcEnabled && driveF > 0 && slipRatio > 0.22 && Math.abs(vWheelLong) > 0.5) {
-        tcTriggered = true;
-        slipRatio = 0.14;
-        // Cap force progressively without cancelling the brake pedal.
-        if (controls.player) reqLong = Math.min(reqLong, maxGrip * (controls.grip ?? 1) * .89);
-        else reqLong = driveF * .58;
-      }
-
-      const thermalMul = carState.tireSimActive
-        ? Tire.thermalGripMultiplier(w.tempC, vehicle.tire.optimalTempC || 85, w.wear)
-        : 1.0;
-      const dmgGripMul = 1 - clamp((dmg.wheelGripLoss && dmg.wheelGripLoss[w.id]) || 0, 0, 0.45);
-
-      const forces = Tire.computeTireForces({
-        normalLoad: w.normalLoad,
-        slipRatio: slipRatio,
-        slipAngle: slipAngle,
-        tire: vehicle.tire,
-        surfaceGrip: surf.grip * (controls.grip ?? 1),
-        thermalMul: thermalMul,
-        damageMul: dmgGripMul
-      });
-
-      /* Keep brake/drive direction accurate when moving very slowly */
-      let fxWheel = Math.sign(forces.fx)*Math.min(Math.abs(forces.fx),Math.abs(reqLong));
-      let fyWheel = forces.fy;
-      if (Math.abs(vWheelLong) < 0.35 && brakeMul > 0.2 && Math.abs(driveF) < 200) {
-        fxWheel = -vWheelLong * vehicle.mass * 2.5;
-      }
-
+      // Bound the braking impulse at crawling speed to avoid reversing in one tick.
+      const stopForce = Math.min(brakeF,Math.abs(vWheelLong)*vehicle.mass/(4*dt));
+      const reqLong=driveF-Math.sign(vWheelLong)*stopForce;
+      const thermal=carState.tireSimActive ?
+        Tire.thermalGripMultiplier(w.tempC,vehicle.tire.optimalTempC||85,w.wear) : 1;
+      const forces=Tire.contact(w,vehicle.tire,reqLong,slipAngle,surf.grip*(controls.grip??1),
+        thermal,1-clamp(dmg.wheelGripLoss?.[w.id]||0,0,.45),vWheelLong,stopForce>0,
+        absEnabled,tcEnabled && driveF!==0,handbrakeOn && !w.isFront);
+      const slipRatio=forces.slipRatio;
+      absTriggered ||= forces.abs;
+      tcTriggered ||= forces.tc;
+      const fxWheel=forces.fx, fyWheel=forces.fy;
       w.fx = fxWheel;
       w.fy = fyWheel;
       w.slipRatio = slipRatio;
@@ -320,7 +285,7 @@
       }
 
       /* Wheel spin angle for 3D visual rotation */
-      w.wheelOmega = w.locked ? 0 : (vWheelLong / Math.max(vehicle.wheelRadius, 0.1)) * (1 + clamp(slipRatio, -0.3, 0.5) * 0.4);
+      w.wheelOmega = w.locked ? 0 : (vWheelLong + slipRatio*Math.abs(vWheelLong)) / vehicle.wheelRadius;
       w.wheelSpinAngle += w.wheelOmega * dt;
 
       /* Rotate wheel force back into car body frame */
@@ -352,8 +317,8 @@
     } else {
       const aLong = sumFx / vehicle.mass;
       const aLat = sumFy / vehicle.mass;
-      carState.longAccel = aLong;
-      carState.latAccel = aLat;
+      carState.longAccel += (aLong-carState.longAccel)*-Math.expm1(-dt*22);
+      carState.latAccel += (aLat-carState.latAccel)*-Math.expm1(-dt*22);
 
       const worldFx = fwdX * sumFx + rightX * sumFy;
       const worldFz = fwdZ * sumFx + rightZ * sumFy;
