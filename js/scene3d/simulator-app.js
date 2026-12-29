@@ -409,37 +409,27 @@
           }
         }
       }
-      /* Emit skid marks from wheels with high slip */
-      if (!entity.isBike) {
-        const pose = entity.currPose;
-        const sinY = Math.sin(pose.yaw), cosY = Math.cos(pose.yaw);
-        for (let i = 0; i < entity.dyn.wheels.length; i++) {
-          const w = entity.dyn.wheels[i];
-          const key=entity.id+'-'+w.id;
-          if (w.skidIntensity > 0.35 && w.grounded) {
-            const wx = pose.x + cosY * w.localX + sinY * w.localZ;
-            const wz = pose.z - sinY * w.localX + cosY * w.localZ;
-            const ground=this.trackData.findNearest(wx,wz,n.index);
-            this.effects.emitSkidMark(key,wx,ground.y+.009,wz,pose.yaw,w.skidIntensity);
-          } else this.effects.emitSkidMark(key,0,0,0,0,0);
+      const pose=entity.currPose, sinY=Math.sin(pose.yaw), cosY=Math.cos(pose.yaw);
+      const wet=this.sceneMgr.identity?.wetness||0;
+      const speed=Math.abs(entity.dyn.speedMs);
+      entity._smokeTimer=(entity._smokeTimer||0)-dt;
+      const puff=entity._smokeTimer<=0 && speed>5 && this.sceneMgr.quality.effects>0;
+      if(puff)entity._smokeTimer=.065;
+      for(const [i,w] of entity.dyn.wheels.entries()){
+        const key=entity.id+'-'+i;
+        if(!w.grounded||w.skidIntensity<=.35){
+          this.effects.emitSkidMark(key,0,0,0,0,0);
+          continue;
         }
-
-        /* Ground-hugging tyre and brake smoke driven by real wheel slip / braking. */
-        const speedNow = Math.abs(entity.dyn.forwardSpeedMs || 0);
-        const ctl = entity._lastControls;
-        entity._smokeTimer = (entity._smokeTimer || 0) - dt;
-        if (ctl && speedNow > 8 && entity._smokeTimer <= 0) {
-          entity._smokeTimer = 0.085;
-          if (!entity.isBike && ctl.brake > 0.55 && speedNow > 28) {
-            this.effects.emitBrakeSmoke(pose.x, n.y + 0.25, pose.z, ctl.brake);
-          }
-          let slipping = false;
-          for (let wi = 0; wi < entity.dyn.wheels.length; wi++) {
-            if (entity.dyn.wheels[wi].grounded && entity.dyn.wheels[wi].skidIntensity > 0.42) { slipping = true; break; }
-          }
-          if (slipping && speedNow > 34) {
-            this.effects.emitTyreSmoke(pose.x, n.y + 0.18, pose.z, pose.yaw, Math.min(1, speedNow / 120));
-          }
+        const lx=w.localX||0;
+        const lz=entity.isBike?(w.isFront?1:-1)*entity.profile.wheelbase*.5:w.localZ;
+        const x=pose.x+cosY*lx+sinY*lz, z=pose.z-sinY*lx+cosY*lz;
+        const y=this.trackData.findNearest(x,z,n.index).y;
+        const slip=w.skidIntensity*(1-wet);
+        this.effects.emitSkidMark(key,x,y+.009,z,pose.yaw,slip);
+        if(puff && slip>.28){
+          this.effects.emitTyreSmoke(x,y,z,pose.yaw,slip);
+          if(entity._lastControls?.brake>.75 && speed>30)this.effects.emitBrakeSmoke(x,y+.22,z,slip);
         }
       }
     }

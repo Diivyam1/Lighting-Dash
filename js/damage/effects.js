@@ -94,7 +94,7 @@
         const pixels = new Uint8Array(64*64*4).fill(255);
         for(let i=0;i<4096;i++){
           const x=((i%64)-31.5)/31, y=((i>>6)-31.5)/31;
-          const noise=.84+.09*Math.cos(x*13+y*7)+.07*Math.sin(y*16-x*12);
+          const noise=.73+.13*Math.cos(x*13+y*7)+.11*Math.sin(y*16-x*12)+.09*Math.cos(24*x+Math.sin(y*24)*3);
           const density=Math.max(0,1-x*x-y*y);
           pixels[4*i+3]=Math.round(255*density*density*noise);
         }
@@ -259,9 +259,9 @@
         p.x = safeNum(point.x, 0) + (Math.random() - 0.5) * 0.4;
         p.y = safeNum(point.y, 0.35) + Math.random() * 0.2;
         p.z = safeNum(point.z, 0) + (Math.random() - 0.5) * 0.4;
-        p.vx = (Math.random() - 0.5) * 1.4;
-        p.vy = 0.9 + Math.random() * 1.5;
-        p.vz = (Math.random() - 0.5) * 1.4;
+        p.vx = (opts.vx||0) + (Math.random() - 0.5) * 1.4;
+        p.vy = (opts.lift??0.9) + Math.random() * 0.9;
+        p.vz = (opts.vz||0) + (Math.random() - 0.5) * 1.4;
         p.size = size * (0.85 + Math.random() * 0.35);
         p.growth = 1.4 + Math.random() * 0.8;
         p.baseOpacity = baseOpacity;
@@ -282,37 +282,14 @@
     emitTyreSmoke(x, y, z, yaw, intensity) {
       const amt = clamp(safeNum(intensity, 0), 0, 1);
       if (amt <= 0.12) return;
-      const n = 3 + Math.floor(amt * 4);
-      for (let i = 0; i < n; i++) {
-        const spread = 0.5 + Math.random() * 1.4;
-        const lateral = (Math.random() - 0.5) * spread;
-        const along = (Math.random() - 0.5) * spread * 1.4;
-        const px = safeNum(x, 0) + Math.cos(yaw || 0) * along - Math.sin(yaw || 0) * lateral;
-        const pz = safeNum(z, 0) + Math.sin(yaw || 0) * along + Math.cos(yaw || 0) * lateral;
-        this.emitSmoke(px, safeNum(y, 0) + 0.18 + Math.random() * 0.45, pz, 2, {
-          color: 0x2e333b,
-          size: 0.55 + Math.random() * 0.55,
-          opacity: 0.16 + amt * 0.28
-        });
-      }
+      this.emitSmoke({x,y:y+.09,z},amt>.65?2:1,{
+        color:0xd4d9df,size:.48+amt*.48,opacity:.18+.34*amt,
+        vx:Math.sin(yaw)*1.8,vz:Math.cos(yaw)*1.8,lift:.23
+      });
     }
 
-    /**
-     * Dark brake-cloud plume fired from the rear deck under hard deceleration.
-     */
-    emitBrakeSmoke(x, y, z, intensity) {
-      const amt = clamp(safeNum(intensity, 0), 0, 1);
-      if (amt <= 0.2) return;
-      const n = 2 + Math.floor(amt * 3);
-      for (let i = 0; i < n; i++) {
-        this.emitSmoke(
-          safeNum(x, 0) + (Math.random() - 0.5) * 1.1,
-          safeNum(y, 0.5) + Math.random() * 0.9,
-          safeNum(z, 0) + (Math.random() - 0.5) * 1.1,
-          2,
-          { color: 0x3b4048, size: 0.8 + Math.random() * 0.7, opacity: 0.2 + amt * 0.3 }
-        );
-      }
+    emitBrakeSmoke(x,y,z,intensity) {
+      this.emitSmoke({x,y,z},1,{color:0xbcc5d2,size:.46,opacity:.14*intensity,lift:.42});
     }
 
     /**
