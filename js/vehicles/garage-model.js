@@ -22,7 +22,16 @@
     model.traverse(o => {
       if (!o.isMesh) return;
       o.castShadow = o.receiveShadow = true;
-      o.material = o.material.clone();
+      if (o.material.name === 'Enamel') {
+        const finish = new T.MeshPhysicalMaterial();
+        T.MeshStandardMaterial.prototype.copy.call(finish,o.material);
+        finish.defines = {STANDARD:'',PHYSICAL:''};
+        finish.clearcoat=.95;
+        finish.clearcoatRoughness=.115;
+        finish.roughness=.31;
+        finish.metalness=.47;
+        o.material=finish;
+      } else o.material = o.material.clone();
       const mat = o.material;
       mat.side = T.DoubleSide;
       if (mat.name === 'Enamel') {
@@ -44,6 +53,28 @@
       axle.add(spin);
       exterior.add(pivot);
       wheels.push({pivot,spin:axle,ride:pivot.position.y});
+    }
+    let contact;
+    if (racing) {
+      const p=LD.Sim.VEHICLES.get(id);
+      const w=bike?1.3:p.trackWidth+1.6, h=p.length+1.7;
+      const rgba=new Uint8Array(64*128*4);
+      for (let i=0;i<64*128;i++) {
+        const x=Math.abs((i%64+.5)/32-1),z=Math.abs(((i>>6)+.5)/64-1);
+        const chassis=Math.exp(-6*(x**3+z**4));
+        const tyre=Math.exp(-42*((x-(bike?0:p.trackWidth/w))**2+(z-p.wheelbase/h)**2));
+        rgba[4*i+3]=Math.min(232,194*chassis+156*tyre);
+      }
+      const map=new T.DataTexture(rgba,64,128);
+      map.magFilter=map.minFilter=T.LinearFilter;
+      map.needsUpdate=true;
+      const plane=new T.PlaneGeometry(w,h);
+      plane.rotateX(-Math.PI/2);
+      contact=new T.Mesh(plane,new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,
+        polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-1}));
+      contact.position.y=.054;
+      contact.renderOrder=3;
+      root.add(contact);
     }
     if (racing && bike) {
       const suit = new T.MeshStandardMaterial({color:0x151923,roughness:.54});
@@ -68,6 +99,7 @@
     }
     function dispose(){
       const local=new Set();
+      if(contact)local.add(contact.material.map);
       root.traverse(o=>{
         if(o.geometry && !shared.has(o.geometry)) local.add(o.geometry);
         if(o.material) for(const m of [o.material].flat()) {
@@ -77,7 +109,7 @@
       });
       for(const resource of local) resource.dispose();
     }
-    return {root,bodyGroup,exterior,lights,bodyPanels,wheels,originalPositions:new Map(),garage:true,dispose};
+    return {root,contact,bodyGroup,exterior,lights,bodyPanels,wheels,originalPositions:new Map(),garage:true,dispose};
   }
   LD.GarageModel = {load};
 })();

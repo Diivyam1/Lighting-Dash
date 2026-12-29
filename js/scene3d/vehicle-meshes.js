@@ -269,6 +269,11 @@
     if (!meshHandle || !pose || !entity) return;
     meshHandle.root.position.set(pose.x, pose.y - (entity.rideOffset ?? entity.profile.height * 0.5), pose.z);
     meshHandle.root.rotation.set(0, pose.yaw, 0);
+    if (meshHandle.contact) {
+      const b=entity.body;
+      meshHandle.contact.rotation.set(entity.roadPitch||0,0,
+        Math.atan((b.slopeX||0)*Math.cos(pose.yaw)-(b.slopeZ||0)*Math.sin(pose.yaw)));
+    }
 
     if (entity.isBike) {
       meshHandle.bodyGroup.rotation.set(pose.pitch, 0, -pose.roll);
