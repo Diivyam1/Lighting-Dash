@@ -113,7 +113,7 @@
     _buildDom() {
       const root = el('div', 'ld-hud', this.container);
       root.setAttribute('data-category', this.category);
-      root.style.setProperty('--hud-scale', String(this.scale));
+      root.style.setProperty('--requested-hud-scale', String(this.scale));
       this.root = root;
 
       /* ----- TOP LEFT: Race timing, lap, position, status ----- */
@@ -399,7 +399,7 @@
 
     setScale(scale) {
       this.scale = clamp(Number(scale) || 1, 0.75, 1.35);
-      if (this.root) this.root.style.setProperty('--hud-scale', this.scale.toFixed(2));
+      if (this.root) this.root.style.setProperty('--requested-hud-scale', this.scale.toFixed(2));
     }
 
     setVisible(visible) {

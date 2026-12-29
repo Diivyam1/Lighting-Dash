@@ -5,7 +5,7 @@
  */
 
 .ld-hud {
-  --hud-scale: 1;
+  --hud-scale: min(var(--requested-hud-scale, 1), var(--max-hud-scale, 1.35));
   --hud-bg: rgba(9, 13, 24, 0.72);
   --hud-bg-strong: rgba(7, 10, 18, 0.84);
   --hud-border: rgba(160, 200, 255, 0.18);
@@ -801,28 +801,59 @@
   accent-color: #22e3ff;
 }
 
-/* ----- Responsive Breakpoints ----- */
-@media (max-width: 1100px) {
-  .ld-warnings-bar { top: auto; bottom: 172px; max-width: 92vw; }
-  .ld-hud-tr { min-width: 164px; }
-  .ld-hud-bc { flex-wrap: wrap; max-width: 44vw; }
-  .hud-pill-bar { right: 192px; }
+/* Keep the centre lanes clear of the two fixed instrument clusters. */
+.ld-warn-lamp:not(.on) { display: none; }
+.ld-warnings-bar { top: 60px; max-width: 38vw; }
+.ld-hud-bc { width: max-content; }
+@media (max-width: 1480px) {
+  .ld-hud { --max-hud-scale: 1.15; }
 }
-
-@media (max-width: 780px) {
+@media (max-width: 1280px) {
+  .ld-hud { --max-hud-scale: 1; }
+  .ld-warnings-bar { top: 84px; }
+}
+@media (max-width: 1100px) {
+  .ld-hud { --max-hud-scale: .96; }
   .ld-hud-tl { top: 10px; left: 10px; min-width: 170px; padding: 8px 10px; }
   .ld-hud-tr { top: 10px; right: 10px; min-width: 138px; padding: 7px 9px; }
   .ld-hud-bl { bottom: 10px; left: 10px; }
-  .ld-dmg-card { display: none; }
-  .ld-map-card { width: 104px; height: 104px; }
+  .ld-map-card { width: 108px; height: 108px; }
   .ld-hud-br { bottom: 10px; right: 10px; min-width: 204px; padding: 8px 10px; }
   .ld-cluster { width: 138px; height: 92px; }
   .ld-speed-val { font-size: 34px; }
   .ld-gear-col { width: 42px; height: 74px; }
   .ld-gear-val { width: 40px; height: 48px; font-size: 30px; }
-  .ld-hud-bc { bottom: 124px; max-width: 94vw; }
-  .ld-warnings-bar { bottom: 186px; }
-  .hud-pill-bar { top: auto; bottom: 124px; right: 10px; }
+  .ld-mini-bar { width: 44px; }
+  .ld-hud-bc { bottom: 10px; gap: 6px; }
+  .ld-widget { min-width: 140px; padding: 7px 9px; }
+}
+@media (max-width: 920px) {
+  .ld-tire-widget { display: none; }
+}
+@media (max-width: 780px) {
+  .ld-hud { --max-hud-scale: .87; }
+  .ld-dmg-card { display: none; }
+  .ld-hud-bc { left: calc(50% - 45px); }
+  .ld-warnings-bar { top: 84px; }
+}
+@media (max-width: 604px) {
+  .ld-hud { --max-hud-scale: .8; }
+  .ld-hud-bc { bottom: 146px; left: 50%; }
+  .ld-warnings-bar { top: 214px; max-width: 95vw; }
+}
+@media (max-width: 360px) {
+  .ld-hud { --max-hud-scale: .7; }
+}
+@media (max-height: 500px) {
+  .ld-hud { --max-hud-scale: .75; }
+  .ld-timers .ld-timer-row:not(:first-child), .ld-hud-tr .ld-panel-title,
+  .ld-dmg-card, .ld-tire-widget { display: none; }
+  .ld-opp-row { padding: 1px 4px; }
+  .ld-hud-bc { bottom: 8px; left: 50%; }
+  .ld-warnings-bar { top: 68px; }
+}
+@media (max-height: 500px) and (max-width: 604px) {
+  .ld-hud-bc, .ld-warnings-bar { display: none; }
 }
 
 /* === AAA Premium Glassmorphism Enhancement === */
