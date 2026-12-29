@@ -288,6 +288,66 @@
         }
       }
 
+      /* ---------- Trackside barriers, chevron corners and street lamps ---------- */
+      if (n) {
+        const barrierMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.45, metalness: 0.55 });
+        const hazardMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.5, emissive: '#b45309', emissiveIntensity: 0.55 });
+        const barrierStep = Math.max(5, Math.round(11 / density));
+        for (let i = 0; i < n; i += barrierStep) {
+          const sp = samples[i];
+          for (let side = -1; side <= 1; side += 2) {
+            const off = bhw + 1.35;
+            const x = sp.x + sp.nx * side * off;
+            const z = sp.z + sp.nz * side * off;
+            const yaw = Math.atan2(sp.tx, sp.tz);
+            const base = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.95, 1.15), hazardMat);
+            base.position.set(x, sp.y + 0.48, z);
+            base.rotation.y = yaw;
+            group.add(base);
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.14, 1.17), barrierMat);
+            cap.position.set(x, sp.y + 1.02, z);
+            cap.rotation.y = yaw;
+            group.add(cap);
+          }
+        }
+
+        let prevSign = 0;
+        for (let i = 0; i < n; i++) {
+          const sp = samples[i];
+          const sign = Math.sign(sp.curvature);
+          if (sign !== 0 && sign !== prevSign) {
+            prevSign = sign;
+            const side = -sign;
+            const off = bhw + 5.5;
+            const x = sp.x + sp.nx * side * off;
+            const z = sp.z + sp.nz * side * off;
+            const chev = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.22, 1.6), new THREE.MeshStandardMaterial({ color: '#fde68a', roughness: 0.4, emissive: '#f59e0b', emissiveIntensity: 0.9 }));
+            chev.position.set(x, sp.y + 1.4, z);
+            chev.rotation.y = Math.atan2(sp.tx, sp.tz) + (side > 0 ? Math.PI / 4 : -Math.PI / 4);
+            group.add(chev);
+          }
+        }
+
+        const lampPostMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.6, metalness: 0.6 });
+        const lampHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff1cc });
+        const lampStep = Math.max(8, Math.round(30 / density));
+        for (let i = 0; i < n; i += lampStep) {
+          const sp = samples[i];
+          for (let side = -1; side <= 1; side += 2) {
+            if (rnd() < 0.25) continue;
+            const off = bhw + 3.5;
+            const x = sp.x + sp.nx * side * off;
+            const z = sp.z + sp.nz * side * off;
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 5.2, 6), lampPostMat);
+            post.position.set(x, sp.y + 2.6, z);
+            group.add(post);
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), lampHeadMat);
+            head.position.set(x, sp.y + 5.3, z);
+            group.add(head);
+          }
+        }
+      }
+
       /* ---------- Rocks / ice shards ---------- */
       if ((identity.props.rocks || identity.props.ice) && n) {
         const step = Math.max(5, Math.round(7 / density));
