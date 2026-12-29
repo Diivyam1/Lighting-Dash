@@ -276,6 +276,46 @@
     }
 
     /**
+     * Ground-hugging tyre smoke: multiple dark, expanding puffs that roll outward
+     * behind the driving wheels while the car is slipping hard.
+     */
+    emitTyreSmoke(x, y, z, yaw, intensity) {
+      const amt = clamp(safeNum(intensity, 0), 0, 1);
+      if (amt <= 0.12) return;
+      const n = 3 + Math.floor(amt * 4);
+      for (let i = 0; i < n; i++) {
+        const spread = 0.5 + Math.random() * 1.4;
+        const lateral = (Math.random() - 0.5) * spread;
+        const along = (Math.random() - 0.5) * spread * 1.4;
+        const px = safeNum(x, 0) + Math.cos(yaw || 0) * along - Math.sin(yaw || 0) * lateral;
+        const pz = safeNum(z, 0) + Math.sin(yaw || 0) * along + Math.cos(yaw || 0) * lateral;
+        this.emitSmoke(px, safeNum(y, 0) + 0.18 + Math.random() * 0.45, pz, 2, {
+          color: 0x2e333b,
+          size: 0.55 + Math.random() * 0.55,
+          opacity: 0.16 + amt * 0.28
+        });
+      }
+    }
+
+    /**
+     * Dark brake-cloud plume fired from the rear deck under hard deceleration.
+     */
+    emitBrakeSmoke(x, y, z, intensity) {
+      const amt = clamp(safeNum(intensity, 0), 0, 1);
+      if (amt <= 0.2) return;
+      const n = 2 + Math.floor(amt * 3);
+      for (let i = 0; i < n; i++) {
+        this.emitSmoke(
+          safeNum(x, 0) + (Math.random() - 0.5) * 1.1,
+          safeNum(y, 0.5) + Math.random() * 0.9,
+          safeNum(z, 0) + (Math.random() - 0.5) * 1.1,
+          2,
+          { color: 0x3b4048, size: 0.8 + Math.random() * 0.7, opacity: 0.2 + amt * 0.3 }
+        );
+      }
+    }
+
+    /**
      * Spawns spinning debris fragments subject to gravity and ground bounce.
      */
     emitDebris(point, normal, count, speed, groundY) {

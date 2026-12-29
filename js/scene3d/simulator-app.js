@@ -67,6 +67,8 @@
       this.lastT = 0;
       this.rafId = 0;
       this.lastAudioTime = 0;
+      this._lastPlayerPos = 99;
+      this._finishJingle = false;
       this.damageStore = {}; /* persists damage per vehicleId so Garage can display & repair */
 
       this.controls.onAction = (action) => this._handleAction(action);
@@ -354,7 +356,61 @@
         input.grip=this.trackData.grip;
         return input;
       }
-      return LD.Driver.drive(entity,this.world.entities,this.trackData,dt,this.trackData.grip);
+return this._aiControls(entity, dt);
+    }
+
+    _aiControls(entity, dt) {
+      const ai = entity.aiDef || { skill: 0.9, latBias: 0 };
+      const count = this.trackData.count;
+      const n = this.trackData.findNearest(entity.body.position.x, entity.body.position.z);
+      const aim = this.trackData.samples[(n.index + 16) % count];
+      const corner = this.trackData.samples[(n.index + 7) % count];
+      const curve = Math.abs(corner.curvature) + Math.abs(aim.curvature) * 0.55;
+      const turn = Math.sign(corner.curvature) || 1;
+      const lineOff = -turn * Math.min(3.4, 0.9 + curve * 2.4) + (ai.latBias || 0) * 0.45;
+
+      let rival = null;
+      let rivalDist = Infinity;
+      const L = this.trackData.length;
+      for (let i = 0; i < this.world.entities.length; i++) {
+        const other = this.world.entities[i];
+        if (other === entity || other.isPlayer) continue;
+        const on = this.trackData.findNearest(other.body.position.x, other.body.position.z);
+        let ds = on.s - n.s;
+        if (ds < 0) ds += L;
+        if (ds > L * 0.5) ds -= L;
+        if (ds > 0 && ds < 26) {
+          const dd = Math.hypot(other.body.position.x - entity.body.position.x, other.body.position.z - entity.body.position.z);
+          if (dd < rivalDist) { rivalDist = dd; rival = other; }
+        }
+      }
+
+      const speed = Math.abs(entity.dyn.forwardSpeedMs || 0);
+      const top = entity.profile.theoreticalTopMs || 60;
+      const aggression = clamp(ai.overtakeAggro || 0.5, 0, 1);
+      let targetSpeed = clamp((top * ai.skill) / (1 + curve * 2.6), 18, top * 0.95);
+      if (rival && rival.dyn && (rival.dyn.forwardSpeedMs || 0) < speed - 1.5) targetSpeed += 7 + aggression * 9;
+
+      const tx = aim.x + aim.nx * lineOff;
+      const tz = aim.z + aim.nz * lineOff;
+      const desiredYaw = Math.atan2(tx - entity.body.position.x, tz - entity.body.position.z);
+      let yawErr = desiredYaw - entity.body.yaw;
+      while (yawErr > Math.PI) yawErr -= Math.PI * 2;
+      while (yawErr < -Math.PI) yawErr += Math.PI * 2;
+
+      let brake = 0;
+      if (speed > targetSpeed + 7) brake = 0.92;
+      else if (speed > targetSpeed - 4) brake = 0.45;
+      if (rival && rivalDist < 14 && speed > 12) brake = Math.max(brake, 0.25);
+
+      return {
+        throttle: speed < targetSpeed - 2 ? 0.96 : 0.18,
+        brake: brake,
+        steer: clamp(yawErr * (2.1 + aggression * 0.8), -1, 1),
+        absEnabled: true,
+        tcEnabled: true,
+        ruleset: C.RULESET.SIMULATOR
+      };
     }
 
     _updateProgress(entity, dt) {
@@ -401,6 +457,24 @@
             this.effects.emitSkidMark(key,wx,ground.y+.009,wz,pose.yaw,w.skidIntensity);
           } else this.effects.emitSkidMark(key,0,0,0,0,0);
         }
+
+        /* Ground-hugging tyre and brake smoke driven by real wheel slip / braking. */
+        const speedNow = Math.abs(entity.dyn.forwardSpeedMs || 0);
+        const ctl = entity._lastControls;
+        entity._smokeTimer = (entity._smokeTimer || 0) - dt;
+        if (ctl && speedNow > 8 && entity._smokeTimer <= 0) {
+          entity._smokeTimer = 0.085;
+          if (!entity.isBike && ctl.brake > 0.55 && speedNow > 28) {
+            this.effects.emitBrakeSmoke(pose.x, n.y + 0.25, pose.z, ctl.brake);
+          }
+          let slipping = false;
+          for (let wi = 0; wi < entity.dyn.wheels.length; wi++) {
+            if (entity.dyn.wheels[wi].grounded && entity.dyn.wheels[wi].skidIntensity > 0.42) { slipping = true; break; }
+          }
+          if (slipping && speedNow > 34) {
+            this.effects.emitTyreSmoke(pose.x, n.y + 0.18, pose.z, pose.yaw, Math.min(1, speedNow / 120));
+          }
+        }
       }
     }
 
@@ -421,9 +495,13 @@
           this.raceTime += frameDt;
         }
 
-        document.getElementById('sim-count').textContent = this.phase==='countdown' ?
+document.getElementById('sim-count').textContent = this.phase==='countdown' ?
           Math.ceil(this.countdown) : this.raceTime<.75 ? 'GO' : '';
-        const stepInfo = this.world.advance(frameDt, (ent, dt) => this._controlsFor(ent, dt));
+        const stepInfo = this.world.advance(frameDt, (ent, dt) => {
+          const ctl = this._controlsFor(ent, dt);
+          ent._lastControls = ctl;
+          return ctl;
+        });
 
         /* Update all 3D vehicle meshes & visual damage */
         this.world.entities.forEach((ent) => {
@@ -453,6 +531,15 @@
         const sorted = ranks ? ranks.map(row => this.world.entityMap.get(row.id)) :
           this.world.entities.slice().sort((a, b) => b.progress.dist - a.progress.dist);
         const playerPos = sorted.indexOf(this.playerEntity) + 1;
+        if (this.audio && this.audio.cheer && this.phase === 'racing') {
+          if (playerPos < this._lastPlayerPos) this.audio.cheer(0.7);
+          if (this.playerEntity.progress.finished && !this._finishJingle) {
+            this._finishJingle = true;
+            if (this.audio.jingle) this.audio.jingle();
+          }
+        }
+        this._lastPlayerPos = playerPos;
+        const speedRef = Math.max(20, this.playerEntity.dyn.speedMs || 25);
         const raceState = {
           phase: this.phase,
           status: this.phase === 'countdown' ? 'GRID' : undefined,

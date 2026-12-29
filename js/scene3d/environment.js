@@ -267,6 +267,13 @@
             inst.instanceMatrix.needsUpdate = true;
             if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
             group.add(inst);
+            const base = new Float32Array(specCount * 16);
+            const tmp = new THREE.Matrix4();
+            for (let i = 0; i < si; i++) {
+              inst.getMatrixAt(i, tmp);
+              base.set(tmp.elements, i * 16);
+            }
+            env.crowd = { mesh: inst, base: base, count: si, t0: performance.now() * 0.001 };
           }
         } catch (e) { /* InstancedMesh unavailable: skip spectators */ }
 
@@ -419,10 +426,30 @@
 
       /* ---------- Weather update ---------- */
       const atmosphere = LD.Weather?.build(sceneMgr,env);
+      const crowdM = new THREE.Matrix4();
+      const crowdPos = new THREE.Vector3();
+      const crowdQuat = new THREE.Quaternion();
+      const crowdScale = new THREE.Vector3();
+      const crowdSway = new THREE.Quaternion();
+      const crowdEuler = new THREE.Euler();
       env.update = function (dt, cameraPos, motion) {
         dt = Math.min(0.05, dt || 0.016);
         const c = cameraPos || { x: 0, y: 0, z: 0 };
         atmosphere?.(dt,c,motion);
+        if (env.crowd && env.crowd.mesh && env.crowd.count > 0) {
+          const crowd = env.crowd;
+          const now = performance.now() * 0.001 - crowd.t0;
+          for (let i = 0; i < crowd.count; i++) {
+            crowdM.fromArray(crowd.base, i * 16);
+            crowdM.decompose(crowdPos, crowdQuat, crowdScale);
+            crowdPos.y += Math.sin(i * 1.9 + now * 2.1) * 0.035;
+            crowdEuler.set(0, 0, Math.sin(i * 2.3 + now * 1.6) * 0.018);
+            crowdQuat.multiply(crowdSway.setFromEuler(crowdEuler));
+            crowdM.compose(crowdPos, crowdQuat, crowdScale);
+            crowd.mesh.setMatrixAt(i, crowdM);
+          }
+          crowd.mesh.instanceMatrix.needsUpdate = true;
+        }
         env.lighting?.value.set(1-(env.daylight??1),identity.wetness);
         if (env.windows) for (const m of env.windows) m.emissiveIntensity=1.25-(env.daylight??1)*1.09;
         const w = env.weather;

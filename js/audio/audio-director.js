@@ -856,6 +856,30 @@
       });
     }
 
+    /** Short synthetic crowd cheer used for overtakes and lap milestones. */
+    cheer(amount) {
+      if (!this.ctx || !this._noiseBuffer) return;
+      const ctx = this.ctx;
+      const t = ctx.currentTime;
+      const amt = clamp(safeNum(amount, 1), 0, 1.5);
+      const src = ctx.createBufferSource();
+      src.buffer = this._noiseBuffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(480 + Math.random() * 320, t);
+      filter.frequency.exponentialRampToValueAtTime(1700 + Math.random() * 500, t + 0.45);
+      filter.Q.value = 0.75;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.2 * amt, t + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(this.buses.environment || this.master);
+      src.start(t);
+      src.stop(t + 1.05);
+    }
+
     /* ---------- music (optional generated pad loop) ---------- */
     _startMusic() {
       if (!this.ctx || this._musicTimer) return;
