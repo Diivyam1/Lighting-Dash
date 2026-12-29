@@ -165,6 +165,12 @@
           return;
         }
         if (!LD.simApp?.active || e.target?.matches?.('input,select,textarea')) return;
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        if (this.settings.bindings.pause.includes(e.code)) {
+          if (!e.repeat) this._dispatchEdgeActions(e.code);
+          return;
+        }
+        if (LD.simApp.paused) return;
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
           e.preventDefault();
         }
@@ -179,8 +185,14 @@
         this.down.delete(e.code);
       });
 
-      window.addEventListener('blur', () => {
+      window.addEventListener('blur', () => this.release());
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) return;
         this.release();
+        const app = LD.simApp;
+        if (app?.active && !app.paused && ['countdown','racing'].includes(app.phase)) {
+          this.onAction?.('pause');
+        }
       });
     }
 
@@ -247,7 +259,8 @@
       this.throttleVal += (tTarget - this.throttleVal) * Math.min(1, dt * (tTarget > this.throttleVal ? s.throttleRamp : 12));
       this.brakeVal += (bTarget - this.brakeVal) * Math.min(1, dt * (bTarget > this.brakeVal ? s.brakeRamp : 14));
 
-      const rawSteer = gp && Math.abs(gp.steer) > 0.02 ? gp.steer : keySteer;
+      // A controller resting slightly off centre must not suppress keys or touch.
+      const rawSteer = keySteer || gp?.steer || 0;
       const shapedSteer = clamp(
         applyDeadzone(rawSteer, s.steerDeadzone, s.steerGamma) * s.steerSensitivity,
         -1, 1

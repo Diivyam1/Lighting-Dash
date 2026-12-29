@@ -303,8 +303,10 @@
       } else if (action === 'repair') {
         this.repairVehicle(this.vehicleId);
       } else if (action === 'pause') {
+        if (this.phase === 'finished') return;
         this.controls.release();
         this.paused = !this.paused;
+        document.getElementById('sim-drawer')?.classList.add('hidden');
         const p = document.getElementById('pause');
         if (p) p.classList.toggle('hidden', !this.paused);
       } else if (action === 'mute' && this.audio) {
