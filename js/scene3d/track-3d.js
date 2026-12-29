@@ -429,6 +429,24 @@
       }
     }
 
+    // Close the outer edges of raised road sections down to terrain.
+    for(const side of [-1,1]){
+      const positions=[],indices=[];
+      for(let i=0;i<=n;i++){
+        const a=samples[i%n], d=side*(bhw+28);
+        positions.push(a.x+a.nx*d,a.y-.06,a.z+a.nz*d,
+          a.x+a.nx*(d+side*14),-3,a.z+a.nz*(d+side*14));
+        const j=i*2;
+        if(i<n)indices.push(j,j+1,j+2,j+1,j+3,j+2);
+      }
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      const mat=new THREE.MeshStandardMaterial({color:apron.material.color,roughness:.99,side:THREE.DoubleSide});
+      group.add(new THREE.Mesh(geo,mat));
+    }
+
     // Reuse identical geometry / material pairs for track furniture.
     const batches = new Map();
     for(const item of group.children) {
