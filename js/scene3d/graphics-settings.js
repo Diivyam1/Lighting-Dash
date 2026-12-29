@@ -97,7 +97,7 @@
       } else {
         const tier = this.detectedTier;
         this.settings.preset = (tier === 'ultra') ? 'high' : tier;
-        this.settings.resolutionScale = this.resolve().resolutionScale;
+        this.settings.resolutionScale = PRESETS[this.settings.preset].resolutionScale;
         save(this.settings);
       }
       return this;
@@ -112,6 +112,7 @@
         resolutionScale: resolutionScale,
         shadows: s.shadows !== false && p.shadows,
         reflections: s.reflections !== false && p.reflections,
+        environmentMap: s.reflections !== false && p.environmentMap,
         effects: s.effects === false ? 0 : p.effects,
         particles: (s.effects === false ? 0.25 : 1) * p.particles,
         propDensity: p.propDensity * (s.effects === false ? 0.7 : 1),

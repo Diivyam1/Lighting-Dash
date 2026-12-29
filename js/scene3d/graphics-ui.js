@@ -13,11 +13,16 @@
   function syncControls() {
     if (!GS) return;
     const s = GS.get();
+    const preset = GS.getPreset(s.preset);
+    for (const key of ['shadows','reflections']) {
+      const control = $('sim-'+key);
+      if (control) control.disabled = !preset[key];
+    }
     const set = function (id, prop, val) { const el = $(id); if (el) el[prop] = val; };
     set('sim-quality', 'value', s.preset);
     set('sim-res-scale', 'value', s.resolutionScale);
-    set('sim-shadows', 'checked', s.shadows !== false);
-    set('sim-reflections', 'checked', s.reflections !== false);
+    set('sim-shadows', 'checked', s.shadows !== false && preset.shadows);
+    set('sim-reflections', 'checked', s.reflections !== false && preset.reflections);
     set('sim-effects', 'checked', s.effects !== false);
     const lbl = $('sim-res-scale-val');
     if (lbl) lbl.textContent = Number(s.resolutionScale).toFixed(2) + 'x';
@@ -133,26 +138,18 @@
   function wire() {
     if (!GS) return;
     syncControls();
-    const onChange = function (patch) {
-      return function () {
-        const app = simApp();
-        applyPatch(app, patch);
-      };
-    };
     const q = $('sim-quality');
     if (q) q.addEventListener('change', function () { applyPatch(simApp(), { preset: q.value }); });
     const rs = $('sim-res-scale');
     if (rs) rs.addEventListener('input', function () {
       const lbl = $('sim-res-scale-val');
       if (lbl) lbl.textContent = Number(rs.value).toFixed(2) + 'x';
-      applyPatch(simApp(), { resolutionScale: Number(rs.value) });
     });
-    const sh = $('sim-shadows');
-    if (sh) sh.addEventListener('change', onChange({ shadows: sh.checked }));
-    const rf = $('sim-reflections');
-    if (rf) rf.addEventListener('change', onChange({ reflections: rf.checked }));
-    const fx = $('sim-effects');
-    if (fx) fx.addEventListener('change', onChange({ effects: fx.checked }));
+    if (rs) rs.addEventListener('change', () => applyPatch(simApp(), {resolutionScale:Number(rs.value)}));
+    for (const name of ['shadows','reflections','effects']) {
+      const input = $('sim-'+name);
+      input?.addEventListener('change', () => applyPatch(simApp(),{[name]:input.checked}));
+    }
     const bench = $('sim-perf-test-btn');
     if (bench) bench.addEventListener('click', function () { runBenchmark(5); });
     ui.perfTimer = setInterval(tickPerf, 500);
