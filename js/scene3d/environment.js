@@ -419,6 +419,7 @@
         sceneMgr.trackGroup.traverse(function (o) {
           if (!o.isMesh || !o.material || !o.material.color) return;
           if (o.name === 'Asphalt') {
+            env.lighting=o.userData.lighting;
             o.material.roughness = Math.max(0.12, 0.78 - wet * 0.62);
             o.material.metalness = 0.1 + wet * 0.5;
             o.material.envMapIntensity = 0.5 + wet;
@@ -487,6 +488,7 @@
         dt = Math.min(0.05, dt || 0.016);
         const c = cameraPos || { x: 0, y: 0, z: 0 };
         atmosphere?.(dt,c,motion);
+        env.lighting?.value.set(1-(env.daylight??1),identity.wetness);
         const w = env.weather;
         if (!w) return;
         if (w.kind === 'rain') {

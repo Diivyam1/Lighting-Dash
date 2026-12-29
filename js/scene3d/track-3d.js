@@ -256,9 +256,9 @@
     for (let y=0,k=0; y<height; y++) {
       for(let x=0; x<width; x++) {
         const centre = Math.abs((x/width-.5)*rhw*2);
-        const path = Math.abs(centre-rhw*.42)-.84;
-        const wear = Math.exp(-path*path*2);
-        const value = Math.round(174+noise()*69+grain[x]*12-wear*42);
+        const path = Math.abs(centre-rhw*.42)-.84-.055*Math.sin(y/height*Math.PI*2);
+        const wear = Math.exp(-path*path*6);
+        const value = Math.round(136+noise()*94+grain[x]*20-wear*35);
         data[k++]=value;
         data[k++]=value;
         data[k++]=value;
@@ -274,6 +274,32 @@
     aggregate.repeat.y = Math.round(trackData.length/8)*4/n;
     aggregate.needsUpdate = true;
     road.material.map = road.material.roughnessMap = aggregate;
+    road.material.bumpMap = aggregate;
+    road.material.bumpScale = .013;
+    // Use lamp spacing in spline coordinates. A single pass gives every pole
+    // a pool of light and a broken, elongated sheen on the wet racing surface.
+    const lighting = road.userData.lighting = {value:new THREE.Vector2(0,0)};
+    road.material.onBeforeCompile = shader=>{
+      shader.uniforms.lampState=lighting;
+      shader.vertexShader='varying vec2 pavement;\n'+shader.vertexShader.replace(
+        '#include <uv_vertex>', '#include <uv_vertex>\npavement=uv;');
+      shader.fragmentShader='uniform vec2 lampState; varying vec2 pavement;\n'+shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+          float grain=texture2D(map,vMapUv).r;
+          float lateral=abs(pavement.x-.5)*2.;
+          float longitudinal=abs(fract(pavement.y*.5)-.5);
+          float pool=exp(-longitudinal*longitudinal*36.)*(.32+.68*lateral);
+          float stripe=lateral-.73+(grain-.75)*.09;
+          float glint=exp(-stripe*stripe*95.-longitudinal*longitudinal*13.);
+          totalEmissiveRadiance+=vec3(.84,.9,1.)*lampState.x*grain*
+            (.083*pool+lampState.y*.38*glint*grain*grain);`);
+    };
+    apron.material.map = aggregate;
+    apron.material.bumpMap = aggregate;
+    apron.material.bumpScale = .05;
+    const shoulders = {glacier:0xc1ced6,desert:0xaf7352,dawn:0x717744,sunset:0x786943};
+    apron.material.color.set(shoulders[trackData.def.theme] || 0x3c4147);
+    road.material.color.set(0x555960);
     road.receiveShadow = true;
     group.add(road);
 
@@ -284,67 +310,39 @@
       group.add(edge);
     }
 
-    /* Center dashed racing line */
-    const lineGeo = new THREE.PlaneGeometry(0.24, 3.6);
-    lineGeo.rotateX(-Math.PI / 2);
-    const lineMat = new THREE.MeshBasicMaterial({ color: '#dbeafe', transparent: true, opacity: 0.7 });
-    for (let i = 0; i < n; i += 2) {
-      const sp = samples[i];
-      const dash = new THREE.Mesh(lineGeo, lineMat);
-      dash.position.set(sp.x, sp.y + 0.025, sp.z);
-      const grade = (samples[(i+1)%n].y-samples[(i+n-1)%n].y)/(2*trackData.length/n);
-      dash.rotation.set(-Math.atan(grade),Math.atan2(sp.tx,sp.tz),0,'YXZ');
-      group.add(dash);
+    // Offset the two endpoints independently so curbs and barriers follow
+    // the inner and outer radii of bends without gaps or overhangs.
+    const painted = new THREE.MeshStandardMaterial({color:pal.light.rumble,roughness:.58});
+    const white = new THREE.MeshStandardMaterial({color:0xe7e6dc,roughness:.67});
+    const steel = new THREE.MeshStandardMaterial({color:0x89919a,roughness:.47,metalness:.52});
+    const wall = new THREE.MeshStandardMaterial({color:0x38404b,roughness:.68});
+    const band = new THREE.MeshBasicMaterial({color:pal.dark.rumble});
+    const unit = new THREE.BoxGeometry(1,1,1);
+    function span(a,b,distance,y,width,height,mat,fraction=1) {
+      const x=a.x+a.nx*distance, z=a.z+a.nz*distance;
+      const dx=b.x+b.nx*distance-x, dz=b.z+b.nz*distance-z;
+      const len=Math.hypot(dx,dz);
+      const m=new THREE.Mesh(unit,mat);
+      m.position.set(x+dx*.5,(a.y+b.y)*.5+y,z+dz*.5);
+      m.rotation.set(-Math.atan2(b.y-a.y,len),Math.atan2(dx,dz),0,'YXZ');
+      m.scale.set(width,height,Math.hypot(len,b.y-a.y)*fraction+.033);
+      group.add(m);
     }
-
-    /* Alternating neon curbs on left & right edges */
-    const curbMatA = new THREE.MeshStandardMaterial({ color: pal.light.rumble, roughness: 0.55, emissive: pal.light.rumble, emissiveIntensity: 0.18 });
-    const curbMatB = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.65 });
-    const curbGeo = new THREE.BoxGeometry(0.85, 0.08, 1);
-    for (let i = 0; i < n; i++) {
-      const sp = samples[i];
-      const next = samples[(i + 1) % n];
-      const segLen = Math.hypot(next.x - sp.x, next.z - sp.z) + 0.2;
-      const yaw = Math.atan2(next.x-sp.x,next.z-sp.z);
-      const mat = (i % 2 === 0) ? curbMatA : curbMatB;
-      for (let side = -1; side <= 1; side += 2) {
-        const curb = new THREE.Mesh(curbGeo, mat);
-        curb.scale.set(1, 1, segLen);
-        const mx = (sp.x + next.x) * 0.5 + sp.nx * side * (rhw + 0.35);
-        const mz = (sp.z + next.z) * 0.5 + sp.nz * side * (rhw + 0.35);
-        const my = (sp.y + next.y) * 0.5 + 0.02;
-        curb.position.set(mx, my, mz);
-        curb.rotation.set(-Math.atan2(next.y-sp.y,segLen),yaw,0,'YXZ');
-        group.add(curb);
-      }
-    }
-
-    /* Guardrails / energy barriers matching physics BARRIER_HALF_WIDTH */
-    const wallMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.45, metalness: 0.65 });
-    const stripMat = new THREE.MeshBasicMaterial({ color: pal.dark.rumble });
-    const wallGeo = new THREE.BoxGeometry(0.45, 1.15, 1);
-    const stripGeo = new THREE.BoxGeometry(0.50, 0.12, 1);
-    for (let i = 0; i < n; i++) {
-      const sp = samples[i];
-      const next = samples[(i + 1) % n];
-      const segLen = Math.hypot(next.x - sp.x, next.z - sp.z) + 0.25;
-      const yaw = Math.atan2(sp.tx, sp.tz);
-      for (let side = -1; side <= 1; side += 2) {
-        const wall = new THREE.Mesh(wallGeo, wallMat);
-        wall.scale.set(1, 1, segLen);
-        const wx = (sp.x + next.x) * 0.5 + sp.nx * side * (bhw + 0.22);
-        const wz = (sp.z + next.z) * 0.5 + sp.nz * side * (bhw + 0.22);
-        const wy = (sp.y + next.y) * 0.5 + 0.55;
-        wall.position.set(wx, wy, wz);
-        wall.rotation.set(-Math.atan2(next.y-sp.y,segLen),yaw,0,'YXZ');
-        group.add(wall);
-
-        if (i % 3 === 0) {
-          const strip = new THREE.Mesh(stripGeo, stripMat);
-          strip.scale.set(1, 1, segLen * 0.9);
-          strip.position.set(wx, wy + 0.35, wz);
-          strip.rotation.copy(wall.rotation);
-          group.add(strip);
+    for(let i=0;i<n;i++) {
+      const a=samples[i],b=samples[(i+1)%n];
+      for(const side of [-1,1]){
+        const d=side*(bhw+.22);
+        span(a,b,side*(rhw+.35),.008,.86,.075,i%2 ? painted:white);
+        span(a,b,d,.53,.45,1.15,wall);
+        span(a,b,d,.32,.52,.115,steel);
+        span(a,b,d,.64,.52,.115,steel);
+        span(a,b,d,1.05,.53,.12,i%4===0?band:steel);
+        if (trackData.def.theme==='night'||trackData.def.theme==='dusk'||Math.abs(a.curvature)>.07) {
+          const post=new THREE.Mesh(unit,steel);
+          post.position.set(a.x+a.nx*d,a.y+2.28,a.z+a.nz*d);
+          post.scale.set(.088,2.5,.088);
+          group.add(post);
+          for(const y of [1.81,2.59,3.45])span(a,b,d,y,.034,.043,steel);
         }
       }
     }
@@ -405,9 +403,9 @@
 
     /* Trackside light poles for speed sensation & atmosphere */
     const poleMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7, roughness: 0.4 });
-    const bulbMat = new THREE.MeshBasicMaterial({ color: pal.light.rumble });
+    const bulbMat = new THREE.MeshBasicMaterial({color:new THREE.Color(2.9,3,3.2)});
     const poleGeo = new THREE.CylinderGeometry(0.11, 0.14, 6.2, 6);
-    const bulbGeo = new THREE.BoxGeometry(0.9, 0.16, 0.28);
+    const bulbGeo = new THREE.BoxGeometry(1.85, 0.15, 0.53);
     for (let i = 4; i < n; i += 8) {
       const sp = samples[i];
       const yaw = Math.atan2(sp.tx, sp.tz);
@@ -422,6 +420,12 @@
         bulb.position.set(px - sp.nx * side * 0.4, sp.y + 6.1, pz - sp.nz * side * 0.4);
         bulb.rotation.y = yaw;
         group.add(bulb);
+        const hood=new THREE.Mesh(unit,poleMat);
+        hood.position.copy(bulb.position);
+        hood.position.y+=.12;
+        hood.scale.set(2.03,.14,.62);
+        hood.rotation.y=yaw;
+        group.add(hood);
       }
     }
 
