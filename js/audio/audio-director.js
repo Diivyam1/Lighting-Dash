@@ -36,6 +36,10 @@
   };
 
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function safeNum(v, fallback) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : fallback;
+  }
 
   /* Designed approximations. firing = firing pulses per engine revolution
    * (cylinders / 2 for a four-stroke). All values are tunable and clearly
