@@ -107,6 +107,20 @@
     <label class="sim-row"><span>Reflection resolution <em id="sim-reflection-scale-val">0.70x</em></span><input id="sim-reflection-scale" type="range" min="0.35" max="1" step="0.05" value="0.7"></label>
     <label class="sim-row"><span>Weather &amp; effects</span><input id="sim-effects" type="checkbox" checked></label>
     <label class="sim-row"><span>Color grade <em id="sim-grade-val">1.00x</em></span><input id="sim-grade" type="range" min="0" max="1.5" step="0.05" value="1"></label>
+    <label class="sim-row"><span>Grade profile</span>
+      <select id="sim-grade-profile">
+        <option value="daylight">Realistic Daylight</option>
+        <option value="goldenHour">Golden Hour</option>
+        <option value="cinematic">Cinematic Racing</option>
+        <option value="night">Night Racing</option>
+        <option value="rain">Rainy Atmosphere</option>
+        <option value="motorsport">High-Contrast Motorsport</option>
+      </select>
+    </label>
+    <label class="sim-row"><span>White balance <em id="sim-temp-val">0.00</em></span><input id="sim-temp" type="range" min="-0.5" max="0.5" step="0.05" value="0"></label>
+    <label class="sim-row"><span>Shadow lift <em id="sim-grade-shadows-val">0.00</em></span><input id="sim-grade-shadows" type="range" min="-0.5" max="0.5" step="0.05" value="0"></label>
+    <label class="sim-row"><span>Highlight boost <em id="sim-grade-highlights-val">0.00</em></span><input id="sim-grade-highlights" type="range" min="-0.5" max="0.5" step="0.05" value="0"></label>
+    <label class="sim-row"><span>Sharpen <em id="sim-grade-sharpen-val">0.00</em></span><input id="sim-grade-sharpen" type="range" min="0" max="0.5" step="0.05" value="0"></label>
     <label class="sim-row"><span>Bloom intensity <em id="sim-bloom-val">0.80</em></span><input id="sim-bloom" type="range" min="0" max="1.5" step="0.05" value="0.8"></label>
     <label class="sim-row"><span>Volumetric fog</span><input id="sim-fog" type="checkbox" checked></label>
     <div class="sim-row"><span id="sim-gpu-tier">Detected device tier: high</span></div>

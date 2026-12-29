@@ -110,8 +110,8 @@
             import(base + '/postprocessing/SMAAPass.js'),
             import(base + '/postprocessing/OutputPass.js'),
           ]);
-          this.composer = new EC.EffectComposer(this.renderer);
-          this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
+this.composer = new EC.EffectComposer(this.renderer, new T.WebGLRenderTarget(window.innerWidth, window.innerHeight, { type: T.HalfFloatType, format: T.RGBAFormat }));
+this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
           this.OcclusionPass = SSAOP.SSAOPass;
           this._syncOcclusion();
           const bloom = new UBP.UnrealBloomPass(
@@ -547,7 +547,8 @@
         },
         colorGrade: {
           enabled: !!(this.colorGrade && this.colorGrade.enabled),
-          strength: this.colorGrade ? this.colorGrade.strength : 0
+          strength: this.colorGrade ? this.colorGrade.strength : 0,
+          profile: this.colorGrade ? this.colorGrade.profile : null
         },
         detail: { meshes: detailMeshes, instances: detailInstances },
         drawCalls: this.getPerfStats().drawCalls

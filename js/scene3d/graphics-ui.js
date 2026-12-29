@@ -26,10 +26,23 @@
     set('sim-reflection-scale', 'value', s.reflectionScale != null ? s.reflectionScale : (preset.reflectionScale || 0.6));
     set('sim-effects', 'checked', s.effects !== false);
     set('sim-grade', 'value', s.grade != null ? s.grade : 1);
+    set('sim-grade-profile', 'value', s.gradeProfile || 'cinematic');
+    set('sim-temp', 'value', s.gradeTemperature != null ? s.gradeTemperature : 0);
+    set('sim-grade-shadows', 'value', s.gradeShadows != null ? s.gradeShadows : 0);
+    set('sim-grade-highlights', 'value', s.gradeHighlights != null ? s.gradeHighlights : 0);
+    set('sim-grade-sharpen', 'value', s.gradeSharpen != null ? s.gradeSharpen : 0);
     set('sim-bloom', 'value', s.bloom != null ? s.bloom : 0.8);
     set('sim-fog', 'checked', s.volumetric !== false);
     const gradeLbl = $('sim-grade-val');
     if (gradeLbl) gradeLbl.textContent = Number(s.grade != null ? s.grade : 1).toFixed(2) + 'x';
+    const tempLbl = $('sim-temp-val');
+    if (tempLbl) tempLbl.textContent = Number(s.gradeTemperature != null ? s.gradeTemperature : 0).toFixed(2);
+    const gshLbl = $('sim-grade-shadows-val');
+    if (gshLbl) gshLbl.textContent = Number(s.gradeShadows != null ? s.gradeShadows : 0).toFixed(2);
+    const ghlLbl = $('sim-grade-highlights-val');
+    if (ghlLbl) ghlLbl.textContent = Number(s.gradeHighlights != null ? s.gradeHighlights : 0).toFixed(2);
+    const gshpLbl = $('sim-grade-sharpen-val');
+    if (gshpLbl) gshpLbl.textContent = Number(s.gradeSharpen != null ? s.gradeSharpen : 0).toFixed(2);
     const bloomLbl = $('sim-bloom-val');
     if (bloomLbl) bloomLbl.textContent = Number(s.bloom != null ? s.bloom : 0.8).toFixed(2);
     const lbl = $('sim-res-scale-val');
@@ -180,8 +193,32 @@
       bloom.addEventListener('input', () => { if (bloomLbl) bloomLbl.textContent = Number(bloom.value).toFixed(2); });
       bloom.addEventListener('change', () => applyPatch(simApp(), {bloom: Number(bloom.value)}));
     }
-    const fog = $('sim-fog');
-    if (fog) fog.addEventListener('change', () => applyPatch(simApp(), {volumetric: fog.checked}));
+    const profile = $('sim-grade-profile');
+    if (profile) profile.addEventListener('change', () => applyPatch(simApp(), {gradeProfile: profile.value}));
+    const temp = $('sim-temp');
+    if (temp) {
+      const tempLbl = $('sim-temp-val');
+      temp.addEventListener('input', () => { if (tempLbl) tempLbl.textContent = Number(temp.value).toFixed(2); });
+      temp.addEventListener('change', () => applyPatch(simApp(), {gradeTemperature: Number(temp.value)}));
+    }
+    const gsh = $('sim-grade-shadows');
+    if (gsh) {
+      const gshLbl = $('sim-grade-shadows-val');
+      gsh.addEventListener('input', () => { if (gshLbl) gshLbl.textContent = Number(gsh.value).toFixed(2); });
+      gsh.addEventListener('change', () => applyPatch(simApp(), {gradeShadows: Number(gsh.value)}));
+    }
+    const ghl = $('sim-grade-highlights');
+    if (ghl) {
+      const ghlLbl = $('sim-grade-highlights-val');
+      ghl.addEventListener('input', () => { if (ghlLbl) ghlLbl.textContent = Number(ghl.value).toFixed(2); });
+      ghl.addEventListener('change', () => applyPatch(simApp(), {gradeHighlights: Number(ghl.value)}));
+    }
+    const gshp = $('sim-grade-sharpen');
+    if (gshp) {
+      const gshpLbl = $('sim-grade-sharpen-val');
+      gshp.addEventListener('input', () => { if (gshpLbl) gshpLbl.textContent = Number(gshp.value).toFixed(2); });
+      gshp.addEventListener('change', () => applyPatch(simApp(), {gradeSharpen: Number(gshp.value)}));
+    }
     const bench = $('sim-perf-test-btn');
     if (bench) bench.addEventListener('click', function () { runBenchmark(5); });
     ui.perfTimer = setInterval(tickPerf, 500);
