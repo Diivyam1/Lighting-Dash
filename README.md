@@ -52,6 +52,7 @@ The Blender models are original exterior concepts with simplified liveries and s
 - `blender/export_garage.py` converts the separate Blender source collection. With that collection available, run `blender -b --python blender/export_garage.py -- "../3D models"` to regenerate the GLBs. This overwrites the generated assets.
 - `node tools/build-vehicle-registry.js` regenerates the JS catalogue, JSON catalogue and asset manifest.
 - `node tools/train-drivers.js` optimizes steering lookahead, steering gain, cornering and braking parameters through simulated laps. It rewrites `js/racing/policy.js`. Rivals use these parameters alongside traffic checks, lane selection and distinct driving styles. The controller uses no human telemetry.
+- `node tests/race-controls.js` checks grid order, time gaps, elimination, restarting, manual shift inputs and automatic pausing when the tab is hidden.
 - `node tests/storm.js` checks the GLB structure and wheel assemblies, acceleration and braking for 40 vehicles, shift protection, boost cooling and 24 solo AI laps.
 - `node tests/weather.js` builds six track scenes with local weather, storm and clear presets. It checks the Three.js scene data without a GPU. For a visual check, run a race with each class, inspect the minimap and switch weather during a race.
 
