@@ -12,6 +12,24 @@ For a single file that works without a server, run `node tools/offline.js` and o
 2. **Quick race** starts a three-lap race against five rivals from the same vehicle class. **Events & circuits** lets you set a different circuit, mode, difficulty, lap count and field size.
 3. **Driving settings** controls automatic or manual shifting, steering, ABS, traction control, graphics, weather and time of day. Choose **Thunderstorm** for rain, road spray and lightning. Lightning can be switched off independently. Reduced-motion settings also disable flashes and automatic showroom spin by default.
 
+## Vehicle setups
+
+Open **Driving settings** on the home screen or **Settings** during a 3D race. Opening the panel on track suspends driving and race timing. **Done** resumes the session. The selected vehicle has three independent setups saved in the browser on this device.
+
+| Setup | Starting point |
+| --- | --- |
+| Road | Balanced steering, throttle and brakes. Inherits your earlier input preferences on first use. |
+| Attack | Faster steering and throttle, stronger brakes, less stability assistance and more downforce on cars. |
+| Rain | Gentler pedal inputs, more stability and higher downforce on cars. Set weather separately under **Race**. |
+
+Each slot stores steering response, gamepad dead zone, throttle response, brake pressure, front bias, transmission, ABS and traction control. On cars, additional downforce increases drag. On bikes, lean response and wheelie control replace stability and aero. Chase distance and field of view are also saved per slot. **Reset setup** restores only the active slot. The Race, Graphics and Controls pages contain global preferences and the key guide.
+
+## Racing line
+
+Follow the arrows through each bend. Cyan marks Neon Bay, mint marks Aurora Coast, lime marks Sunset Ridge, violet marks Midnight City, blue marks Red Mesa and pink marks Glacier Pass. **Amber** advises lifting, and **red** advises braking. The number above the road is a suggested speed for your current position in the selected units. Compact screens prioritise the arrows.
+
+The guide estimates a line and braking speeds from curvature, grip, vehicle mass, brakes and downforce. It cannot account for other drivers, damage, tyre heat or a different approach line. Drive to the available space. Press **L** or open **Race** to cycle between the full line, braking zones and off.
+
 ## 3D driving
 
 | Input | Action |
@@ -25,6 +43,7 @@ For a single file that works without a server, run `node tools/offline.js` and o
 | Shift | Request overboost under load on turbo engines, or nitro where allowed in Arcade |
 | R and F | Hold DRS or change ERS strategy on supported vehicles |
 | V | Cycle camera |
+| L | Cycle racing line |
 | H | Repair |
 | P or Esc | Pause or resume |
 | M | Toggle sound |
@@ -52,6 +71,7 @@ The Blender models are original exterior concepts with simplified liveries and s
 - `blender/export_garage.py` converts the separate Blender source collection. With that collection available, run `blender -b --python blender/export_garage.py -- "../3D models"` to regenerate the GLBs. This overwrites the generated assets.
 - `node tools/build-vehicle-registry.js` regenerates the JS catalogue, JSON catalogue and asset manifest.
 - `node tools/train-drivers.js` optimizes steering lookahead, steering gain, cornering and braking parameters through simulated laps. It rewrites `js/racing/policy.js`. Rivals use these parameters alongside traffic checks, lane selection and distinct driving styles. The controller uses no human telemetry.
+- `node tests/apex.js` checks saved setups, wet steering, automatic reverse, guide speeds on all six tracks, tyre marks and chase framing.
 - `node tests/race-controls.js` checks grid order, time gaps, elimination, restarting, manual shift inputs and automatic pausing when the tab is hidden.
 - `node tests/storm.js` checks the GLB structure and wheel assemblies, acceleration and braking for 40 vehicles, shift protection, boost cooling and 24 solo AI laps.
 - `node tests/weather.js` builds six track scenes with local weather, storm and clear presets. It checks the Three.js scene data without a GPU. For a visual check, run a race with each class, inspect the minimap and switch weather during a race.
