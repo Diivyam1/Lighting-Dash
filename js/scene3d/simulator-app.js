@@ -53,6 +53,7 @@
 
       this.active = false;
       this.paused = false;
+      this.demoMode = false;
       this.tuning = false;
       this.phase = 'idle'; /* idle | countdown | racing | finished */
       this.trackData = null;
@@ -72,6 +73,12 @@
       this.damageStore = {}; /* persists damage per vehicleId so Garage can display & repair */
 
       this.controls.onAction = (action) => this._handleAction(action);
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'd' || e.key === 'D') {
+          this.demoMode = !this.demoMode;
+          if (this.demoMode) this.controls.reset?.();
+        }
+      });
       this._bindOverlayUI();
     }
 
@@ -102,6 +109,11 @@
         this.onStatus({ threeOk: threeOk, rapierOk: rapierOk, physicsBackend: this.world.bridge.backendName });
       }
       return threeOk;
+    }
+
+    async startDemo(circuitIndex = 0, fieldSize = 6) {
+      this.demoMode = true;
+      return this.startRace(circuitIndex || 0, this.vehicleId, fieldSize);
     }
 
     async startRace(circuitIndex, vehicleId, fieldSize = 5) {
@@ -350,6 +362,7 @@
     _controlsFor(entity, dt) {
       if (this.phase !== 'racing' || entity.progress.finished) return {throttle:0,brake:1,steer:0,manualTransmission:true};
       if (entity.isPlayer) {
+        if (this.demoMode && this.phase === 'racing') return this._aiControls(entity, dt);
         const input=this.controls.sample(dt);
         // Three's camera faces +Z, so screen-right is world -X at zero yaw.
         input.steer *= -1;
