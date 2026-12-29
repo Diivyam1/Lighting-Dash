@@ -216,6 +216,7 @@
       const pillBar = document.getElementById('hud-3d-pills');
       if (pillBar) pillBar.classList.remove('hidden');
       this.controls.release();
+      this.sceneMgr.resetSamples();
       this.active = true;
       this._setTouchVisible(this.touchVisible);
 
@@ -462,12 +463,14 @@
 
 document.getElementById('sim-count').textContent = this.phase==='countdown' ?
           Math.ceil(this.countdown) : this.raceTime<.75 ? 'GO' : '';
+        const tickStart = performance.now();
         const stepInfo = this.world.advance(frameDt, (ent, dt) => {
           const ctl = this._controlsFor(ent, dt);
           ent._lastControls = ctl;
           return ctl;
         });
 
+        this.sceneMgr.physicsMs = performance.now()-tickStart;
         /* Update all 3D vehicle meshes & visual damage */
         this.world.entities.forEach((ent) => {
           const pose = this.world.getInterpolatedPose(ent, stepInfo.alpha);

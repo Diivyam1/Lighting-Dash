@@ -460,12 +460,35 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
       }
     }
 
+    resetSamples() {
+      this._perf = {last:0,smoothedMs:16.7,frames:0,fps:0,total:0,worst:0};
+      this._autoFrames = 0;
+      this._autoLocked = false;
+    }
+
+    // Sample camera visibility only when the developer panel is open.
+    visibleObjects() {
+      const T=this.THREE;
+      const frustum=new T.Frustum().setFromProjectionMatrix(
+        new T.Matrix4().multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse));
+      let count=0;
+      this.scene.traverseVisible(o=>{
+        if((o.isMesh||o.isPoints||o.isLine) && this.camera.layers.test(o.layers) &&
+           (!o.frustumCulled||frustum.intersectsObject(o)))count++;
+      });
+      return count;
+    }
+
     render() {
       if (!this.ready) return;
+      const started=performance.now();
+      const info=this.renderer.info;
+      info.autoReset=false;
+      info.reset();
       const q = this.quality || {};
       if (q.autoOptimize !== false && !this._autoLocked) {
         this._autoFrames++;
-        const perf = this.getPerfStats();
+        const perf = this._perf;
         if (perf && perf.fps && perf.fps < 40 && this._autoFrames > 180 && (q.resolutionScale || 1) > 0.6) {
           const next = Math.max(0.6, (q.resolutionScale || 1) - 0.1);
           this._autoLocked = true;
@@ -481,10 +504,17 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
       } else {
         this.renderer.render(this.scene, this.camera);
       }
+      this.renderMs=performance.now()-started;
+      this.frameCalls=info.render.calls;
+      this.frameTriangles=info.render.triangles;
+      info.autoReset=true;
       /* Lightweight rolling frame-time statistics for the performance overlay. */
       const now = performance.now();
       if (this._perf.last) {
-        const ms = Math.min(200, Math.max(0.5, now - this._perf.last));
+        const ms = Math.max(0.5, now - this._perf.last);
+        this._perf.worst=Math.max(this._perf.worst||0,ms);
+        this._perf.total=(this._perf.total||0)+ms;
+        this._perf.current=ms;
         this._perf.smoothedMs = this._perf.smoothedMs * 0.9 + ms * 0.1;
         this._perf.fps = Math.round(1000 / this._perf.smoothedMs);
       }
@@ -499,8 +529,13 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
         fps: this._perf.fps,
         frameMs: Number(this._perf.smoothedMs.toFixed(2)),
         frames: this._perf.frames,
-        drawCalls: info ? info.render.calls : 0,
-        triangles: info ? info.render.triangles : 0,
+        drawCalls: this.frameCalls||0,
+        triangles: this.frameTriangles||0,
+        currentMs:this._perf.current||0,
+        avgFPS:this._perf.total?1000*(this._perf.frames-1)/this._perf.total:0,
+        minFPS:this._perf.worst?1000/this._perf.worst:0,
+        renderMs:this.renderMs||0,
+        physicsMs:this.physicsMs||0,
         geometries: info ? info.memory.geometries : 0,
         textures: info ? info.memory.textures : 0,
         jsHeapMb: mem ? Number((mem.usedJSHeapSize / 1048576).toFixed(1)) : null,
