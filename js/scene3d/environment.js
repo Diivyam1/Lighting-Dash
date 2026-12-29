@@ -177,6 +177,27 @@
       const rhw = (trackData && trackData.roadHalfWidth) || 7.5;
       const env = { group, identity, weather: null, puddles: [], trackData };
 
+      const pbr = LD.Scene3D.PBR;
+      const pbrReady = !!(pbr && pbr.enabled);
+      let concreteSet = null, metalSet = null, grassSet = null;
+      if (pbrReady) {
+        const pbrSeed = (trackData && trackData.def && trackData.def.seed) || 1;
+        try { concreteSet = pbr.getConcrete(THREE, sceneMgr.renderer, { tint: 0xffffff, seed: pbrSeed + 101 }); } catch (e) { concreteSet = null; }
+        try { metalSet = pbr.getMetal(THREE, sceneMgr.renderer, { tint: 0xffffff, seed: pbrSeed + 211 }); } catch (e) { metalSet = null; }
+        try { grassSet = pbr.getGrass(THREE, sceneMgr.renderer, { tint: 0xffffff, seed: pbrSeed + 307 }); } catch (e) { grassSet = null; }
+      }
+      function surface(mat, set, normalScale) {
+        if (!mat || !set) return;
+        mat.map = set.map;
+        mat.roughnessMap = set.roughnessMap;
+        mat.normalMap = set.normalMap;
+        mat.normalScale.set(normalScale == null ? 1 : normalScale, normalScale == null ? 1 : normalScale);
+        mat.map.repeat.set(1, 1);
+        mat.roughnessMap.repeat.set(1, 1);
+        mat.normalMap.repeat.set(1, 1);
+        mat.needsUpdate = true;
+      }
+
       const addBox = function (w, h, d, color, x, y, z, opts) {
         opts = opts || {};
         const mat = new THREE.MeshStandardMaterial({
@@ -292,6 +313,8 @@
       if (n) {
         const barrierMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.45, metalness: 0.55 });
         const hazardMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.5, emissive: '#b45309', emissiveIntensity: 0.55 });
+        surface(barrierMat, concreteSet, 1.0);
+        surface(hazardMat, concreteSet, 1.0);
         const barrierStep = Math.max(5, Math.round(11 / density));
         for (let i = 0; i < n; i += barrierStep) {
           const sp = samples[i];
@@ -329,6 +352,7 @@
         }
 
         const lampPostMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.6, metalness: 0.6 });
+        surface(lampPostMat, metalSet, 0.6);
         const lampHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff1cc });
         const lampStep = Math.max(8, Math.round(30 / density));
         for (let i = 0; i < n; i += lampStep) {
@@ -352,6 +376,7 @@
       if ((identity.props.rocks || identity.props.ice) && n) {
         const step = Math.max(5, Math.round(7 / density));
         const rockMat = new THREE.MeshStandardMaterial({ color: identity.id === 'red-mesa' ? '#8a3b26' : '#6b7a8a', roughness: 0.94 });
+        surface(rockMat, concreteSet, 1.2);
         const iceMat = new THREE.MeshStandardMaterial({ color: '#bfefff', roughness: 0.18, metalness: 0.25, transparent: true, opacity: 0.85, emissive: '#2a6f9a', emissiveIntensity: 0.25 });
         for (let i = 1; i < n; i += step) {
           const sp = samples[i];
@@ -382,6 +407,7 @@
       if (identity.props.scrub && n) {
         const step = Math.max(5, Math.round(7 / density));
         const scrubMat = new THREE.MeshStandardMaterial({ color: '#6b6b2f', roughness: 0.95 });
+        surface(scrubMat, grassSet, 1.4);
         for (let i = 2; i < n; i += step) {
           const sp = samples[i];
           for (let side = -1; side <= 1; side += 2) {
@@ -484,6 +510,15 @@
         env.weather = { kind: 'dust', points: pts, pos, seeds, motes, attr: geo.getAttribute('position') };
       }
 
+      /* ---------- Volumetric fog and light shafts ---------- */
+      let volumetric = null;
+      try {
+        if (LD.Scene3D.VolumetricFog) {
+          volumetric = new LD.Scene3D.VolumetricFog(sceneMgr, group, identity, quality);
+        }
+      } catch (e) { volumetric = null; }
+      env.volumetric = volumetric;
+
       /* ---------- Weather update ---------- */
       const atmosphere = LD.Weather?.build(sceneMgr,env);
       const crowdM = new THREE.Matrix4();
@@ -496,6 +531,7 @@
         dt = Math.min(0.05, dt || 0.016);
         const c = cameraPos || { x: 0, y: 0, z: 0 };
         atmosphere?.(dt,c,motion);
+        volumetric?.update(dt,c,motion);
         if (env.crowd && env.crowd.mesh && env.crowd.count > 0) {
           const crowd = env.crowd;
           const now = performance.now() * 0.001 - crowd.t0;

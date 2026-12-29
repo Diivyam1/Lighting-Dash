@@ -195,8 +195,10 @@
   /**
    * Builds the Three.js meshes (road surface, curbs, grass shoulders, barriers, start gantry, lamps).
    */
-  function buildMeshes(THREE, trackData) {
+  function buildMeshes(THREE, trackData, renderer) {
     const group = new THREE.Group();
+    const pbr = LD.Scene3D.PBR;
+    const hasPBR = !!(pbr && pbr.enabled);
     const samples = trackData.samples;
     const n = samples.length;
     const pal = trackData.palette || {
@@ -241,6 +243,7 @@
 
     /* Run-off grass/gravel apron */
     const apron = makeRibbon(-bhw - 28, bhw + 28, -0.06, pal.dark.grass, 0.96, 0.0);
+    apron.name = 'Apron';
     apron.receiveShadow = true;
     group.add(apron);
 
@@ -273,9 +276,30 @@
     aggregate.anisotropy = 4;
     aggregate.repeat.y = Math.round(trackData.length/8)*4/n;
     aggregate.needsUpdate = true;
-    road.material.map = road.material.roughnessMap = aggregate;
-    road.material.bumpMap = aggregate;
-    road.material.bumpScale = .013;
+    const roadTint = (typeof pal.light.road === 'number') ? pal.light.road : 0x555960;
+    const repeatY = Math.max(1, Math.round(trackData.length / 42));
+    let roadSet = null;
+    if (hasPBR) {
+      try { roadSet = pbr.getAsphalt(THREE, renderer, { tint: roadTint, seed: (trackData.def.seed || 1) + 11, repeatY: repeatY }); }
+      catch (e) { roadSet = null; }
+    }
+    if (roadSet) {
+      road.material.map = roadSet.map;
+      road.material.roughnessMap = roadSet.roughnessMap;
+      road.material.normalMap = roadSet.normalMap;
+      road.material.normalScale.set(0.7, 0.7);
+      road.material.bumpMap = null;
+      road.material.bumpScale = 0;
+      road.material.color.set(0xffffff);
+      road.material.map.repeat.set(1, repeatY);
+      road.material.roughnessMap.repeat.set(1, repeatY);
+      road.material.normalMap.repeat.set(1, repeatY);
+      road.material.needsUpdate = true;
+    } else {
+      road.material.map = road.material.roughnessMap = aggregate;
+      road.material.bumpMap = aggregate;
+      road.material.bumpScale = .013;
+    }
     // Use lamp spacing in spline coordinates. A single pass gives every pole
     // a pool of light and a broken, elongated sheen on the wet racing surface.
     const lighting = road.userData.lighting = {value:new THREE.Vector2(0,0)};
@@ -294,14 +318,104 @@
           totalEmissiveRadiance+=vec3(.84,.9,1.)*lampState.x*grain*
             (.083*pool+lampState.y*.38*glint*grain*grain);`);
     };
-    apron.material.map = aggregate;
-    apron.material.bumpMap = aggregate;
-    apron.material.bumpScale = .05;
     const shoulders = {glacier:0xc1ced6,desert:0xaf7352,dawn:0x717744,sunset:0x786943};
-    apron.material.color.set(shoulders[trackData.def.theme] || 0x3c4147);
-    road.material.color.set(0x555960);
+    const shoulderHex = shoulders[trackData.def.theme] || 0x3c4147;
+    let apronSet = null;
+    if (hasPBR) {
+      try { apronSet = pbr.getGrass(THREE, renderer, { tint: shoulderHex, seed: (trackData.def.seed || 1) + 29, repeatY: repeatY }); }
+      catch (e) { apronSet = null; }
+    }
+    if (apronSet) {
+      apron.material.map = apronSet.map;
+      apron.material.roughnessMap = apronSet.roughnessMap;
+      apron.material.normalMap = apronSet.normalMap;
+      apron.material.normalScale.set(1.1, 1.1);
+      apron.material.bumpMap = null;
+      apron.material.bumpScale = 0;
+      apron.material.color.set(0xffffff);
+      apron.material.map.repeat.set(1, repeatY);
+      apron.material.roughnessMap.repeat.set(1, repeatY);
+      apron.material.normalMap.repeat.set(1, repeatY);
+      apron.material.needsUpdate = true;
+    } else {
+      apron.material.map = aggregate;
+      apron.material.bumpMap = aggregate;
+      apron.material.bumpScale = .05;
+      apron.material.color.set(shoulderHex);
+    }
+    road.material.color.set(roadSet ? 0xffffff : 0x555960);
     road.receiveShadow = true;
     group.add(road);
+
+    /* Wet-road planar reflection overlay. PlanarReflection renders the scene
+     * into tReflection from a mirrored camera and supplies uReflectionVP. */
+    const whiteTex = (hasPBR && pbr.whiteTexture) ? pbr.whiteTexture(THREE) : null;
+    const sheenMap = road.material.map || whiteTex;
+    const sheenRepeat = road.material.map ? road.material.map.repeat : new THREE.Vector2(1, 1);
+    const sheenUniforms = {
+      tReflection: { value: whiteTex },
+      uMap: { value: sheenMap },
+      uMapRepeat: { value: sheenRepeat.clone() },
+      uWetness: { value: 0 },
+      uTint: { value: new THREE.Color(road.material.color) },
+      uReflectionVP: { value: new THREE.Matrix4() }
+    };
+    const sheenMat = new THREE.ShaderMaterial({
+      uniforms: sheenUniforms,
+      vertexShader: `
+        uniform mat4 uReflectionVP;
+        varying vec2 vUv;
+        varying vec3 vWorld;
+        varying vec3 vNormal;
+        varying vec2 vReflectionUv;
+        void main() {
+          vUv = uv;
+          vec4 world = modelMatrix * vec4(position, 1.0);
+          vWorld = world.xyz;
+          vNormal = normalize(mat3(modelMatrix) * normal);
+          vec4 clip = uReflectionVP * world;
+          vReflectionUv = clip.xy / max(clip.w, 0.0001) * 0.5 + 0.5;
+          gl_Position = projectionMatrix * viewMatrix * world;
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D tReflection;
+        uniform sampler2D uMap;
+        uniform vec2 uMapRepeat;
+        uniform float uWetness;
+        uniform vec3 uTint;
+        varying vec2 vUv;
+        varying vec3 vWorld;
+        varying vec3 vNormal;
+        varying vec2 vReflectionUv;
+        void main() {
+          vec3 base = texture2D(uMap, vUv * uMapRepeat).rgb;
+          vec3 refl = texture2D(tReflection, vReflectionUv).rgb;
+          vec3 viewDir = normalize(cameraPosition - vWorld);
+          float fres = pow(1.0 - clamp(dot(normalize(vNormal), viewDir), 0.0, 1.0), 2.5);
+          float k = clamp(uWetness * (0.18 + 0.82 * fres), 0.0, 0.88);
+          vec3 color = mix(base * uTint, refl * uTint, k);
+          gl_FragColor = vec4(color, 1.0);
+        }
+      `,
+      transparent: false,
+      depthWrite: false,
+      side: THREE.FrontSide
+    });
+    const sheen = new THREE.Mesh(road.geometry.clone(), sheenMat);
+    {
+      const pos = sheen.geometry.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + 0.035);
+      pos.needsUpdate = true;
+      sheen.geometry.computeVertexNormals();
+    }
+    sheen.name = 'WetSheen';
+    sheen.renderOrder = 2;
+    sheen.castShadow = false;
+    sheen.receiveShadow = false;
+    sheen.visible = false;
+    group.add(sheen);
+    group.userData.wetSheen = sheen;
 
     for (const side of [-1,1]) {
       const edge = makeRibbon(side*(rhw-.31),side*(rhw-.15),.012,'#d8d8cf',.78,0);
@@ -317,6 +431,23 @@
     const steel = new THREE.MeshStandardMaterial({color:0x89919a,roughness:.47,metalness:.52});
     const wall = new THREE.MeshStandardMaterial({color:0x38404b,roughness:.68});
     const band = new THREE.MeshBasicMaterial({color:pal.dark.rumble});
+    const concreteSet = (hasPBR && pbr.getConcrete) ? pbr.getConcrete(THREE, renderer, { tint: 0xffffff, seed: (trackData.def.seed || 1) + 5 }) : null;
+    const metalSet = (hasPBR && pbr.getMetal) ? pbr.getMetal(THREE, renderer, { tint: 0xffffff, seed: (trackData.def.seed || 1) + 17 }) : null;
+    function applySurface(mat, set, normalScale) {
+      if (!mat || !set) return;
+      mat.map = set.map;
+      mat.roughnessMap = set.roughnessMap;
+      mat.normalMap = set.normalMap;
+      mat.normalScale.set(normalScale == null ? 1 : normalScale, normalScale == null ? 1 : normalScale);
+      mat.map.repeat.set(1, 1);
+      mat.roughnessMap.repeat.set(1, 1);
+      mat.normalMap.repeat.set(1, 1);
+      mat.needsUpdate = true;
+    }
+    applySurface(painted, concreteSet, 0.8);
+    applySurface(white, concreteSet, 0.8);
+    applySurface(wall, concreteSet, 1.0);
+    applySurface(steel, metalSet, 0.45);
     const unit = new THREE.BoxGeometry(1,1,1);
     function span(a,b,distance,y,width,height,mat,fraction=1) {
       const x=a.x+a.nx*distance, z=a.z+a.nz*distance;
@@ -350,6 +481,7 @@
     // Fluorescent chevrons sit on the outside of the tightest bends.
     const panel = new THREE.BoxGeometry(2.4,1.24,.09);
     const panelMat = new THREE.MeshStandardMaterial({color:0x111722,roughness:.61});
+    applySurface(panelMat, concreteSet, 1.1);
     const arm = new THREE.BoxGeometry(.78,.22,.1);
     const paint = new THREE.MeshBasicMaterial({color:0xffd44e});
     for (let i=0; i<n; i+=3) {
@@ -378,6 +510,7 @@
     gantry.rotation.y = startYaw;
     const pillarGeo = new THREE.BoxGeometry(0.7, 7.2, 0.7);
     const pillarMat = new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.7, roughness: 0.3 });
+    applySurface(pillarMat, concreteSet, 1.0);
     const leftP = new THREE.Mesh(pillarGeo, pillarMat); leftP.position.set(-rhw - 1.2, 3.6, 0);
     const rightP = new THREE.Mesh(pillarGeo, pillarMat); rightP.position.set(rhw + 1.2, 3.6, 0);
     const cross = new THREE.Mesh(new THREE.BoxGeometry(rhw * 2 + 3.2, 1.35, 0.9), pillarMat);
@@ -403,6 +536,7 @@
 
     /* Trackside light poles for speed sensation & atmosphere */
     const poleMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7, roughness: 0.4 });
+    applySurface(poleMat, metalSet, 0.6);
     const bulbMat = new THREE.MeshBasicMaterial({color:new THREE.Color(2.9,3,3.2)});
     const poleGeo = new THREE.CylinderGeometry(0.11, 0.14, 6.2, 6);
     const bulbGeo = new THREE.BoxGeometry(1.85, 0.15, 0.53);

@@ -119,6 +119,11 @@
           );
           this.composer.addPass(bloom);
           this.bloom = bloom;
+          if (LD.Scene3D.ColorGrading) {
+            LD.Scene3D.ColorGrading.init(T);
+            this.colorGrade = LD.Scene3D.ColorGrading.createPass(SP.ShaderPass);
+            this.composer.addPass(this.colorGrade);
+          }
           const smaa = new SMAAP.SMAAPass(window.innerWidth, window.innerHeight);
           this.composer.addPass(smaa);
           this.composer.addPass(new OP.OutputPass());
@@ -127,6 +132,11 @@
           this._hasComposer = false;
           this._postError = e && e.message ? e.message : String(e);
         }
+
+        this.reflection = LD.Scene3D.PlanarReflection ? new LD.Scene3D.PlanarReflection(this) : null;
+        if (this.reflection) this.reflection.setEnabled(false);
+        this.detail = null;
+        this.bloomUser = 0.8;
 
         this.ready = true;
         this._prefs = prefs;
@@ -203,6 +213,22 @@
           this.scene.environment = null;
           this.identity = this.identity || null;
         }
+        if (this.colorGrade) LD.Scene3D.ColorGrading.apply(this.colorGrade, q);
+        if (this.bloom) this.bloomUser = q.bloom;
+        if (this.reflection) {
+          this.reflection.setEnabled(
+            q.reflections !== false && q.effects > 0 && q.id !== 'low'
+          );
+          this.reflection.setWetness(this.identity ? this.identity.wetness : 0);
+        }
+        if (LD.Scene3D.DetailKit && this.trackData) {
+          const key = q.id + ':' + q.propDensity + ':' + (q.reflections ? 1 : 0);
+          if (this._detailKey !== key) {
+            if (this.detail) this.detail.dispose();
+            this.detail = LD.Scene3D.DetailKit.build(this, this.trackData, q);
+            this._detailKey = key;
+          }
+        }
         this.resize();
       } catch (err) { /* keep running with current settings */ }
       return q;
@@ -223,6 +249,7 @@
         this.composer.setSize(w,h);
       }
       this.effectivePixelRatio = pr;
+      if (this.reflection) this.reflection.resize();
     }
 
     /* Builds a PMREM environment map from a procedural sky gradient (no external HDR file). */
@@ -324,7 +351,7 @@
         this.hemi.color = new THREE.Color(pal.skyBottom || '#ff2e88');
         this.sun.color = new THREE.Color(pal.sunTop || '#fff1e6');
       }
-      this.trackGroup = LD.Scene3D.Track3D.buildMeshes(THREE, trackData);
+      this.trackGroup = LD.Scene3D.Track3D.buildMeshes(THREE, trackData, this.renderer);
       this.scene.add(this.trackGroup);
 
       if (LD.Scene3D.Environment) {
@@ -333,6 +360,20 @@
         } catch (err) {
           this.environment = null;
         }
+      }
+
+      if (this.reflection) {
+        this.reflection.setOverlay(this.trackGroup);
+        this.reflection.setEnabled(
+          this.quality && this.quality.reflections !== false &&
+          this.quality.effects > 0 && this.quality.id !== 'low'
+        );
+        this.reflection.setWetness(this.identity ? this.identity.wetness : 0);
+      }
+
+      if (LD.Scene3D.DetailKit) {
+        if (this.detail) this.detail.dispose();
+        this.detail = LD.Scene3D.DetailKit.build(this, this.trackData, this.quality);
       }
     }
 
@@ -419,6 +460,10 @@
 
     render() {
       if (!this.ready) return;
+      if (this.reflection) {
+        this.reflection.setWetness(this.identity ? this.identity.wetness : 0);
+        this.reflection.render();
+      }
       if (this._hasComposer && this.composer && this.quality.effects && this.quality.id !== 'low') {
         this.composer.render();
       } else {
@@ -455,6 +500,52 @@
       };
     }
 
+    featureReport() {
+      const q = this.quality || {};
+      const road = this.trackGroup && this.trackGroup.getObjectByName('Asphalt');
+      const apron = this.trackGroup && this.trackGroup.getObjectByName('Apron');
+      const roadMat = road && road.material;
+      const apronMat = apron && apron.material;
+      const overlay = this.trackGroup && this.trackGroup.getObjectByName('WetSheen');
+      const volumetric = this.environment && this.environment.volumetric;
+      let detailMeshes = 0, detailInstances = 0;
+      if (this.detail && this.detail.meshes) {
+        this.detail.meshes.forEach((mesh) => {
+          detailMeshes++;
+          if (mesh.isInstancedMesh) detailInstances += mesh.count;
+        });
+      }
+      return {
+        quality: q.id || 'high',
+        pbr: {
+          asphalt: !!(roadMat && roadMat.normalMap && roadMat.roughnessMap),
+          apron: !!(apronMat && apronMat.normalMap && apronMat.roughnessMap),
+          normalMap: !!(roadMat && roadMat.normalMap)
+        },
+        planarReflection: {
+          enabled: !!(this.reflection && this.reflection.enabled),
+          texture: !!(this.reflection && this.reflection.target),
+          wetness: this.reflection ? this.reflection.wetness : 0,
+          overlayVisible: !!(overlay && overlay.visible),
+          cameraPlaneY: this.reflection ? this.reflection._planeY : 0
+        },
+        volumetric: {
+          enabled: !!(volumetric && volumetric.enabled),
+          meshes: volumetric && volumetric.enabled ? (volumetric.patches.length + volumetric.shafts.length) : 0
+        },
+        bloom: {
+          strength: this.bloom ? this.bloom.strength : 0,
+          user: this.bloomUser != null ? this.bloomUser : null
+        },
+        colorGrade: {
+          enabled: !!(this.colorGrade && this.colorGrade.enabled),
+          strength: this.colorGrade ? this.colorGrade.strength : 0
+        },
+        detail: { meshes: detailMeshes, instances: detailInstances },
+        drawCalls: this.getPerfStats().drawCalls
+      };
+    }
+
     dispose() {
       window.removeEventListener('resize', this._resizeHandler);
       if (LD.Scene3D.Environment) LD.Scene3D.Environment.clear(this.scene);
@@ -463,6 +554,8 @@
         for(const pass of this.composer.passes) pass.dispose?.();
         this.composer.dispose();
       }
+      if (this.reflection) this.reflection.dispose();
+      if (this.detail) this.detail.dispose();
       if (this.renderer) this.renderer.dispose();
     }
   }
