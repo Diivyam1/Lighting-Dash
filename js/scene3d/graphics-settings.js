@@ -13,7 +13,7 @@
       antialias: false, pixelRatioCap: 0.8, resolutionScale: 0.8,
       shadows: false, shadowMapSize: 512, reflections: false,
       effects: 0.35, particles: 0.35, propDensity: 0.35, shadowsEnabled: false,
-      environmentMap: false, motionBlur: false, textureAnisotropy: 1, fogDensityMul: 0.7,
+      environmentMap: false, motionBlur: false, textureAnisotropy: 1, fogDensityMul: 0.7, reflectionScale: 0.35,
       grade: 0.65, bloom: 0.25, volumetric: false
     },
     medium: {
@@ -21,7 +21,7 @@
       antialias: true, pixelRatioCap: 1.0, resolutionScale: 1.0,
       shadows: true, shadowMapSize: 1024, reflections: true,
       effects: 0.65, particles: 0.65, propDensity: 0.6, shadowsEnabled: true,
-      environmentMap: true, motionBlur: false, textureAnisotropy: 2, fogDensityMul: 0.85,
+      environmentMap: true, motionBlur: false, textureAnisotropy: 2, fogDensityMul: 0.85, reflectionScale: 0.5,
       grade: 0.9, bloom: 0.55, volumetric: true
     },
     high: {
@@ -29,7 +29,7 @@
       antialias: true, pixelRatioCap: 1.5, resolutionScale: 1.0,
       shadows: true, shadowMapSize: 2048, reflections: true,
       effects: 1.0, particles: 1.0, propDensity: 1.0, shadowsEnabled: true,
-      environmentMap: true, motionBlur: true, textureAnisotropy: 4, fogDensityMul: 1.0,
+      environmentMap: true, motionBlur: true, textureAnisotropy: 4, fogDensityMul: 1.0, reflectionScale: 0.7,
       grade: 1.0, bloom: 0.8, volumetric: true
     },
     ultra: {
@@ -37,7 +37,7 @@
       antialias: true, pixelRatioCap: 2.0, resolutionScale: 1.0,
       shadows: true, shadowMapSize: 4096, reflections: true,
       effects: 1.25, particles: 1.35, propDensity: 1.35, shadowsEnabled: true,
-      environmentMap: true, motionBlur: true, textureAnisotropy: 8, fogDensityMul: 1.0,
+      environmentMap: true, motionBlur: true, textureAnisotropy: 8, fogDensityMul: 1.0, reflectionScale: 0.9,
       grade: 1.15, bloom: 1.1, volumetric: true
     }
   };
@@ -52,6 +52,7 @@
     grade: 1.0,
     bloom: 0.8,
     volumetric: true,
+    reflectionScale: 0.7,
     showPerf: true
   };
 
@@ -126,7 +127,8 @@
         textureQuality: s.textureQuality || 'high',
         grade: Math.max(0, Math.min(1.5, Number(s.grade != null ? s.grade : p.grade))),
         bloom: Math.max(0, Math.min(1.5, Number(s.bloom != null ? s.bloom : p.bloom))),
-        volumetric: s.volumetric !== false && p.volumetric !== false
+        volumetric: s.volumetric !== false && p.volumetric !== false,
+        reflectionScale: Math.max(0.25, Math.min(1, Number(s.reflectionScale != null ? s.reflectionScale : p.reflectionScale)))
       });
     },
 
@@ -143,6 +145,7 @@
           if (patch.grade == null) this.settings.grade = p.grade;
           if (patch.bloom == null) this.settings.bloom = p.bloom;
           if (patch.volumetric == null) this.settings.volumetric = p.volumetric;
+          if (patch.reflectionScale == null) this.settings.reflectionScale = p.reflectionScale;
         }
       }
       save(this.settings);

@@ -23,6 +23,7 @@
     set('sim-res-scale', 'value', s.resolutionScale);
     set('sim-shadows', 'checked', s.shadows !== false && preset.shadows);
     set('sim-reflections', 'checked', s.reflections !== false && preset.reflections);
+    set('sim-reflection-scale', 'value', s.reflectionScale != null ? s.reflectionScale : (preset.reflectionScale || 0.6));
     set('sim-effects', 'checked', s.effects !== false);
     set('sim-grade', 'value', s.grade != null ? s.grade : 1);
     set('sim-bloom', 'value', s.bloom != null ? s.bloom : 0.8);
@@ -33,6 +34,8 @@
     if (bloomLbl) bloomLbl.textContent = Number(s.bloom != null ? s.bloom : 0.8).toFixed(2);
     const lbl = $('sim-res-scale-val');
     if (lbl) lbl.textContent = Number(s.resolutionScale).toFixed(2) + 'x';
+    const rsLbl = $('sim-reflection-scale-val');
+    if (rsLbl) rsLbl.textContent = Number(s.reflectionScale != null ? s.reflectionScale : (preset.reflectionScale || 0.6)).toFixed(2) + 'x';
     const tier = $('sim-gpu-tier');
     if (tier) tier.textContent = 'Detected device tier: ' + (GS.detectedTier || 'high');
   }
@@ -155,6 +158,12 @@
       if (lbl) lbl.textContent = Number(rs.value).toFixed(2) + 'x';
     });
     if (rs) rs.addEventListener('change', () => applyPatch(simApp(), {resolutionScale:Number(rs.value)}));
+    const rscale = $('sim-reflection-scale');
+    if (rscale) {
+      const rscaleLbl = $('sim-reflection-scale-val');
+      rscale.addEventListener('input', () => { if (rscaleLbl) rscaleLbl.textContent = Number(rscale.value).toFixed(2) + 'x'; });
+      rscale.addEventListener('change', () => applyPatch(simApp(), {reflectionScale:Number(rscale.value)}));
+    }
     for (const name of ['shadows','reflections','effects']) {
       const input = $('sim-'+name);
       input?.addEventListener('change', () => applyPatch(simApp(),{[name]:input.checked}));

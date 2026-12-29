@@ -215,12 +215,7 @@
         }
         if (this.colorGrade) LD.Scene3D.ColorGrading.apply(this.colorGrade, q);
         if (this.bloom) this.bloomUser = q.bloom;
-        if (this.reflection) {
-          this.reflection.setEnabled(
-            q.reflections !== false && q.effects > 0 && q.id !== 'low'
-          );
-          this.reflection.setWetness(this.identity ? this.identity.wetness : 0);
-        }
+        if (this.reflection) this._syncReflection();
         if (LD.Scene3D.DetailKit && this.trackData) {
           const key = q.id + ':' + q.propDensity + ':' + (q.reflections ? 1 : 0);
           if (this._detailKey !== key) {
@@ -232,6 +227,15 @@
         this.resize();
       } catch (err) { /* keep running with current settings */ }
       return q;
+    }
+
+    _syncReflection() {
+      if (!this.reflection) return;
+      const q = this.quality || {};
+      this.reflection.setResolutionScale(q.reflectionScale != null ? q.reflectionScale : 0.6);
+      this.reflection.setUpdateInterval(q.id === 'low' ? 999 : q.id === 'medium' ? 3 : 1);
+      this.reflection.setEnabled(q.reflections !== false && (q.effects || 0) > 0 && q.id !== 'low');
+      this.reflection.setWetness(this.identity ? this.identity.wetness : 0);
     }
 
     resize() {
@@ -364,11 +368,7 @@
 
       if (this.reflection) {
         this.reflection.setOverlay(this.trackGroup);
-        this.reflection.setEnabled(
-          this.quality && this.quality.reflections !== false &&
-          this.quality.effects > 0 && this.quality.id !== 'low'
-        );
-        this.reflection.setWetness(this.identity ? this.identity.wetness : 0);
+        this._syncReflection();
       }
 
       if (LD.Scene3D.DetailKit) {
@@ -530,7 +530,12 @@
           texture: !!(this.reflection && this.reflection.target),
           wetness: this.reflection ? this.reflection.wetness : 0,
           overlayVisible: !!(overlay && overlay.visible),
-          cameraPlaneY: this.reflection ? this.reflection._planeY : 0
+          cameraPlaneY: this.reflection ? this.reflection._planeY : 0,
+          scale: this.reflection ? this.reflection.resolutionScale : 0,
+          updateInterval: this.reflection ? this.reflection.updateInterval : 0,
+          resolution: this.reflection && this.reflection.target ?
+            [this.reflection.target.width, this.reflection.target.height] : null,
+          obliqueClipping: true
         },
         volumetric: {
           enabled: !!(volumetric && volumetric.enabled),

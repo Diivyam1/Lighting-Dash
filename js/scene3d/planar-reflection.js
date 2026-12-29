@@ -24,6 +24,10 @@
       this.apron = null;
       this.enabled = false;
       this.wetness = 0;
+      this.resolutionScale = 0.6;
+      this.updateInterval = 1;
+      this.frame = 0;
+      this._forceUpdate = true;
       this.tint = new this.T.Color(0xffffff);
       this.hidden = [];
       this._vp = new this.T.Matrix4();
@@ -35,8 +39,8 @@
 
     _allocate() {
       if (!this.T || !this.renderer) return;
-      const w = Math.max(256, Math.min(1024, Math.floor(window.innerWidth * 0.6)));
-      const h = Math.max(144, Math.min(576, Math.floor(window.innerHeight * 0.6)));
+      const w = Math.max(256, Math.min(1024, Math.floor(window.innerWidth * this.resolutionScale)));
+      const h = Math.max(144, Math.min(576, Math.floor(window.innerHeight * this.resolutionScale)));
       const options = {
         minFilter: this.T.LinearFilter,
         magFilter: this.T.LinearFilter,
@@ -58,9 +62,20 @@
 
     resize() {
       if (!this.target) return;
-      const w = Math.max(256, Math.min(1024, Math.floor(window.innerWidth * 0.6)));
-      const h = Math.max(144, Math.min(576, Math.floor(window.innerHeight * 0.6)));
+      const w = Math.max(256, Math.min(1024, Math.floor(window.innerWidth * this.resolutionScale)));
+      const h = Math.max(144, Math.min(576, Math.floor(window.innerHeight * this.resolutionScale)));
       this.target.setSize(w, h);
+    }
+
+    setResolutionScale(value) {
+      const v = Number(value);
+      this.resolutionScale = Math.max(0.25, Math.min(1, Number.isFinite(v) && v > 0 ? v : 0.6));
+      if (this.target) this.resize();
+    }
+
+    setUpdateInterval(value) {
+      const v = Math.floor(Number(value));
+      this.updateInterval = Number.isFinite(v) && v > 0 ? v : 1;
     }
 
     setOverlay(trackGroup) {
@@ -81,11 +96,32 @@
 
     setEnabled(value) {
       this.enabled = !!value;
+      if (this.enabled) this._forceUpdate = true;
       this._syncOverlay();
     }
 
     _syncOverlay() {
       if (this.overlay) this.overlay.visible = this.enabled && this.wetness > 0.02;
+    }
+
+    _applyObliqueClip() {
+      const T = this.T;
+      if (!T || !this.virtualCamera || !this.virtualCamera.projectionMatrix) return;
+      const plane = new T.Plane(new T.Vector3(0, 1, 0), -this._planeY);
+      plane.applyMatrix4(this.virtualCamera.matrixWorldInverse);
+      const clipPlane = new T.Vector4(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+      const p = this.virtualCamera.projectionMatrix;
+      const q = new T.Vector4(
+        (Math.sign(clipPlane.x) + p.elements[8]) / p.elements[0],
+        (Math.sign(clipPlane.y) + p.elements[9]) / p.elements[5],
+        -1,
+        (1 + p.elements[10]) / p.elements[14]
+      );
+      clipPlane.multiplyScalar(2 / clipPlane.dot(q));
+      p.elements[2] = clipPlane.x;
+      p.elements[6] = clipPlane.y;
+      p.elements[10] = clipPlane.z + 1 - 0.003;
+      p.elements[14] = clipPlane.w;
     }
 
     _updateCamera() {
@@ -111,6 +147,7 @@
       this.virtualCamera.aspect = cam.aspect;
       this.virtualCamera.updateProjectionMatrix();
       this.virtualCamera.updateMatrixWorld();
+      this._applyObliqueClip();
       this._vp.multiplyMatrices(this.virtualCamera.projectionMatrix, this.virtualCamera.matrixWorldInverse);
       if (this.overlay && this.overlay.material && this.overlay.material.uniforms) {
         this.overlay.material.uniforms.uReflectionVP.value.copy(this._vp);
@@ -121,6 +158,9 @@
       if (!this.enabled || !this.target || !this.sceneMgr.ready) return;
       const q = this.sceneMgr.quality;
       if (!q || q.id === 'low' || q.reflections === false || (q.effects || 0) <= 0) return;
+      this.frame++;
+      if (!this._forceUpdate && this.updateInterval > 1 && this.frame % this.updateInterval !== 0) return;
+      this._forceUpdate = false;
       this._updateCamera();
       const hidden = [];
       const hide = (obj) => {
