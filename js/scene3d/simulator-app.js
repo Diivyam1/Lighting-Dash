@@ -116,6 +116,7 @@
       const trackDef = (LD.CONFIG && LD.CONFIG.tracks[this.circuitIndex]) || { id: 'neon-bay', name: 'Neon Bay', theme: 'night', style: 'mixed', seed: 20260401 };
       this.trackData = LD.Scene3D.Track3D.buildSpline(trackDef);
       this.sceneMgr.setTrack(this.trackData);
+      this.updateGuide = LD.RacingLine.mount(this.sceneMgr,this.trackData);
       this.world.trackQuery = this.trackData.query;
       this.world.trackLengthM = this.trackData.length;
 
@@ -236,6 +237,9 @@
       if (hudWrap) hudWrap.classList.add('hidden');
       this._setTouchVisible(false);
       if (this.controls && this.controls.clearTouch) this.controls.clearTouch();
+      document.getElementById('pace-chip').hidden = true;
+      document.documentElement.style.removeProperty('--race-color');
+      this.updateGuide = null;
       const drawer = document.getElementById('sim-drawer');
       if (drawer) drawer.classList.add('hidden');
       const soundBtn = document.getElementById('sound-toggle');
@@ -295,7 +299,11 @@
 
     _handleAction(action) {
       if (!this.active) return;
-      if (action === 'camera') {
+      if (action === 'line') {
+        const modes = LD.RacingLine.modes;
+        const index = modes.indexOf(this.controls.settings.lineMode);
+        this.setLineMode(modes[(index+1)%modes.length]);
+      } else if (action === 'camera') {
         const idx = CAM_ORDER.indexOf(this.controls.settings.cameraMode);
         const next = CAM_ORDER[(idx + 1) % CAM_ORDER.length];
         this._applyCameraMode(next);
@@ -433,6 +441,8 @@
           player:this.playerEntity,field:this.world.entities,speedPct:Math.min(1,this.playerEntity.dyn.speedMs/80)
         });
 
+        this.updateGuide(this);
+
         /* Compute standings & opponent deltas */
         const session = LD.SimBridge?.getSession();
         const director = session?.director?.player === this.playerEntity ? session.director : null;
@@ -520,6 +530,7 @@
         this.stop();
         if (this.onExit) this.onExit(false);
       });
+      bind('sim-line','change', e=>this.setLineMode(e.target.value));
       bind('sim-ruleset', 'change', (e) => {
         this.controls.settings.ruleset = e.target.value;
         this.controls.saveSettings();
@@ -538,6 +549,12 @@
       });
     }
 
+    setLineMode(mode) {
+      this.controls.settings.lineMode = mode;
+      this.controls.saveSettings();
+      document.getElementById('sim-line').value = mode;
+    }
+
     _syncDrawerValues() {
       this.refreshSetup?.();
       const s = this.controls.settings;
@@ -545,6 +562,7 @@
         const el = document.getElementById(id);
         if (el) el[prop] = val;
       };
+      set('sim-line','value',s.lineMode);
       set('sim-ruleset', 'value', s.ruleset);
       set('sim-hud-scale', 'value', s.hudScale);
       set('sim-hud-scale-val', 'textContent', s.hudScale.toFixed(2) + 'x');

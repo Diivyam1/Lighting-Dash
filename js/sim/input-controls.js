@@ -23,6 +23,7 @@
     camera: ['KeyV'],
     repair: ['KeyH'],
     pause: ['KeyP', 'Escape'],
+    line: ['KeyL'],
     mute: ['KeyM']
   };
 
@@ -63,6 +64,7 @@
         absEnabled: true,
         tcEnabled: true,
         ruleset: C.RULESET.SIMULATOR,
+        lineMode: 'full',
         hudScale: 1.0,
         unit: 'kmh',
         cameraMode: C.CAMERA_MODE.CHASE,
@@ -200,7 +202,8 @@
     _dispatchEdgeActions(code) {
       if (!this.onAction) return;
       const b = this.settings.bindings;
-      if (b.camera.includes(code)) this.onAction('camera');
+      if (b.line.includes(code)) this.onAction('line');
+      else if (b.camera.includes(code)) this.onAction('camera');
       else if (b.ersMode.includes(code)) this.onAction('ersMode');
       else if (b.pause.includes(code)) this.onAction('pause');
       else if (b.mute.includes(code)) this.onAction('mute');

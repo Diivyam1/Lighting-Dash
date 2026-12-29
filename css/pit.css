@@ -25,3 +25,10 @@
 #sim-drawer h4 {font-size:13px;margin:18px 0 12px}
 #sim-drawer .menu-hint {font-size:12px;line-height:1.5}
 @media(max-width:400px){#sim-drawer{padding-inline:11px}#sim-drawer .sim-row,.pit-tabs button{font-size:11px}}
+
+.pit-hint{font-size:12px;line-height:1.45;color:#bacbde}
+#pace-chip{position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:23;background:#050c16d9;border-bottom:2px solid currentColor;border-radius:7px;padding:7px 14px;font:800 12px monospace;letter-spacing:1px;white-space:pre;pointer-events:none}
+.ld-hud-panel{border-top-color:var(--race-color,#85d6ff)}
+#sim-drawer-btn{color:var(--race-color,#fff)}
+@media(max-width:900px){#pace-chip{top:85px;font-size:10px;padding:5px}}
+@media(max-width:560px),(max-height:420px){#pace-chip{display:none}}

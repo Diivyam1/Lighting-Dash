@@ -19,6 +19,7 @@
 <!-- 3D SIMULATOR HUD & PILLS -->
 <div id="sim-loader" class="hidden" role="status">Preparing the grid…</div>
 <div id="sim-count"></div>
+<div id="pace-chip" hidden></div>
 <div id="hud-3d" class="hidden"></div>
 <div id="hud-3d-pills" class="hud-pill-bar hidden">
   <span id="sim-mode-badge" class="sim-mode-badge">MODE: QUICK</span>
@@ -64,6 +65,10 @@
     </div>
   </section>
   <section data-panel="race" hidden>
+    <label class="sim-row"><span>Racing line (L)</span><select id="sim-line">
+      <option value="full">Full line</option><option value="braking">Braking zones</option><option value="off">Off</option>
+    </select></label>
+    <p class="pit-hint">Follow the circuit colour. Lift on amber and brake on red. The number shows the suggested speed.</p>
   <label class="sim-row"><span>Weather</span><select id="sim-weather">
     <option value="local">Circuit default</option><option value="clear">Clear</option>
     <option value="rain">Rain</option><option value="storm">Thunderstorm</option>
@@ -123,6 +128,7 @@
       <span><b>H</b> Repair</span>
       <span><b>P / Esc</b> Pause</span>
       <span><b>M</b> Sound</span>
+      <span><b>L</b> Racing line</span>
     </div>
     <p class="menu-hint">On a phone or tablet the touch buttons show automatically. Use the TOUCH button on the top bar to switch them on or off.</p>
     <button id="sim-reset-keys" class="btn ghost small" type="button">Reset keys</button>
@@ -482,6 +488,8 @@
 <script src="js/scene3d/scene-manager.js"></script>
 <script src="js/racing/policy.js"></script>
 <script src="js/racing/driver.js"></script>
+<script src="js/racing/pace-plan.js"></script>
+<script src="js/racing/racing-line.js"></script>
 <script src="js/scene3d/simulator-app.js"></script>
 <script src="js/vehicles/catalogue-data.js"></script>
 <script src="js/vehicles/fleet.js"></script>
