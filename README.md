@@ -12,6 +12,21 @@ For a single file that works without a server, run `node tools/offline.js` and o
 2. **Quick race** starts a three-lap race against five rivals from the same vehicle class. **Events & circuits** lets you set a different circuit, mode, difficulty, lap count and field size.
 3. **Driving settings** controls automatic or manual shifting, steering, ABS, traction control, graphics, weather and time of day. Choose **Thunderstorm** for rain, road spray and lightning. Lightning can be switched off independently. Reduced-motion settings also disable flashes and automatic showroom spin by default.
 
+## 3D rendering pipeline
+
+The 3D mode uses a Three.js/WebGL2 renderer with procedural PBR maps, planar wet-road
+reflections, emissive bloom, volumetric haze/light shafts, instanced trackside detail
+and a cinematic grade pass. The pipeline lives in `js/scene3d/` and is documented in
+[`docs/RENDERING_PIPELINE.md`](docs/RENDERING_PIPELINE.md), including the architecture,
+research references, remaining AAA roadmap and acceptance criteria.
+
+Quality presets are Low/Medium/High/Ultra. The video panel exposes resolution scale,
+shadows, reflections, effects, color grade strength, bloom, volumetric fog, performance
+readout and a 5-second benchmark. Graphics choices persist in the browser and apply
+without restarting the race. The planar reflection is intentionally limited to the wet
+road/apron; volumetric haze/shafts are a performant atmospheric approximation rather
+than a full raymarched volume. See the roadmap for known limits and the next iteration.
+
 ## Vehicle setups
 
 Open **Driving settings** on the home screen or **Settings** during a 3D race. Opening the panel on track suspends driving and race timing. **Done** resumes the session. The selected vehicle has three independent setups saved in the browser on this device.
