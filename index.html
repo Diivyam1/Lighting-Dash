@@ -105,6 +105,9 @@
     <label class="sim-row"><span>Dynamic shadows</span><input id="sim-shadows" type="checkbox" checked></label>
     <label class="sim-row"><span>Reflections &amp; environment map</span><input id="sim-reflections" type="checkbox" checked></label>
     <label class="sim-row"><span>Weather &amp; effects</span><input id="sim-effects" type="checkbox" checked></label>
+    <label class="sim-row"><span>Color grade <em id="sim-grade-val">1.00x</em></span><input id="sim-grade" type="range" min="0" max="1.5" step="0.05" value="1"></label>
+    <label class="sim-row"><span>Bloom intensity <em id="sim-bloom-val">0.80</em></span><input id="sim-bloom" type="range" min="0" max="1.5" step="0.05" value="0.8"></label>
+    <label class="sim-row"><span>Volumetric fog</span><input id="sim-fog" type="checkbox" checked></label>
     <div class="sim-row"><span id="sim-gpu-tier">Detected device tier: high</span></div>
     <div class="sim-drawer-actions">
       <button id="sim-perf-test-btn" class="btn small" type="button">RUN 5 s PERF TEST</button>
@@ -481,9 +484,14 @@
 <script src="js/hud/hud-renderer.js"></script>
 <script src="js/scene3d/graphics-settings.js"></script>
 <script src="js/scene3d/weather.js"></script>
+<script src="js/scene3d/pbr-textures.js"></script>
 <script src="js/scene3d/scenery.js"></script>
+<script src="js/scene3d/volumetric-fog.js"></script>
 <script src="js/scene3d/environment.js"></script>
 <script src="js/scene3d/track-3d.js"></script>
+<script src="js/scene3d/planar-reflection.js"></script>
+<script src="js/scene3d/color-grading.js"></script>
+<script src="js/scene3d/detail-kit.js"></script>
 <script src="js/racing/circuit-preview.js"></script>
 <script src="js/scene3d/vehicle-meshes.js"></script>
 <script src="js/scene3d/scene-manager.js"></script>

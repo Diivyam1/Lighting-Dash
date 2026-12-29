@@ -161,7 +161,8 @@
       env.daylight=day;
       if (mgr.bloom) {
         mgr.bloom.threshold=.91+day*.52;
-        mgr.bloom.strength=.38-day*.21;
+        const userBloom=mgr.bloomUser!=null?mgr.bloomUser:.8;
+        mgr.bloom.strength=userBloom*(.42-day*.16);
       }
       mgr.rim.intensity=1.28-day*.64;
       mgr.rim.color.set(0xb7dcff);

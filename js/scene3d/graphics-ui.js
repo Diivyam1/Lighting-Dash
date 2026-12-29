@@ -24,6 +24,13 @@
     set('sim-shadows', 'checked', s.shadows !== false && preset.shadows);
     set('sim-reflections', 'checked', s.reflections !== false && preset.reflections);
     set('sim-effects', 'checked', s.effects !== false);
+    set('sim-grade', 'value', s.grade != null ? s.grade : 1);
+    set('sim-bloom', 'value', s.bloom != null ? s.bloom : 0.8);
+    set('sim-fog', 'checked', s.volumetric !== false);
+    const gradeLbl = $('sim-grade-val');
+    if (gradeLbl) gradeLbl.textContent = Number(s.grade != null ? s.grade : 1).toFixed(2) + 'x';
+    const bloomLbl = $('sim-bloom-val');
+    if (bloomLbl) bloomLbl.textContent = Number(s.bloom != null ? s.bloom : 0.8).toFixed(2);
     const lbl = $('sim-res-scale-val');
     if (lbl) lbl.textContent = Number(s.resolutionScale).toFixed(2) + 'x';
     const tier = $('sim-gpu-tier');
@@ -152,6 +159,20 @@
       const input = $('sim-'+name);
       input?.addEventListener('change', () => applyPatch(simApp(),{[name]:input.checked}));
     }
+    const grade = $('sim-grade');
+    if (grade) {
+      const gradeLbl = $('sim-grade-val');
+      grade.addEventListener('input', () => { if (gradeLbl) gradeLbl.textContent = Number(grade.value).toFixed(2) + 'x'; });
+      grade.addEventListener('change', () => applyPatch(simApp(), {grade: Number(grade.value)}));
+    }
+    const bloom = $('sim-bloom');
+    if (bloom) {
+      const bloomLbl = $('sim-bloom-val');
+      bloom.addEventListener('input', () => { if (bloomLbl) bloomLbl.textContent = Number(bloom.value).toFixed(2); });
+      bloom.addEventListener('change', () => applyPatch(simApp(), {bloom: Number(bloom.value)}));
+    }
+    const fog = $('sim-fog');
+    if (fog) fog.addEventListener('change', () => applyPatch(simApp(), {volumetric: fog.checked}));
     const bench = $('sim-perf-test-btn');
     if (bench) bench.addEventListener('click', function () { runBenchmark(5); });
     ui.perfTimer = setInterval(tickPerf, 500);
