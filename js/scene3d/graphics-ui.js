@@ -44,6 +44,8 @@
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         mats.forEach(function (m) {
           if (!m || !m.isMeshStandardMaterial) return;
+          m.userData.initialRoughness ??= m.roughness;
+          m.roughness = m.userData.initialRoughness;
           m.envMapIntensity = q.reflections ? 1.25 : 0.15;
           const isTyre = m.color && m.color.getHexString && ['111111', '0a0a0c', '191a1f', '121318'].indexOf(m.color.getHexString()) >= 0;
           if (isTyre) {

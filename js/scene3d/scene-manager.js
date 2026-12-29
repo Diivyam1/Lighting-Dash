@@ -112,14 +112,8 @@
           ]);
           this.composer = new EC.EffectComposer(this.renderer);
           this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
-          if (quality.shadows && quality.id==='ultra') {
-            const ssao = new SSAOP.SSAOPass(this.scene, this.camera, window.innerWidth, window.innerHeight);
-            ssao.kernelRadius = 8;
-            ssao.minDistance = 0.005;
-            ssao.maxDistance = 0.1;
-            this.composer.addPass(ssao);
-            this.ssao = ssao;
-          }
+          this.OcclusionPass = SSAOP.SSAOPass;
+          this._syncOcclusion();
           const bloom = new UBP.UnrealBloomPass(
             new T.Vector2(window.innerWidth, window.innerHeight), 0.5, 0.4, 0.85
           );
@@ -144,6 +138,24 @@
       }
     }
 
+    _syncOcclusion() {
+      if (!this.composer || !this.OcclusionPass) return;
+      const q=this.quality;
+      const enabled=q.id==='ultra' && q.shadows && q.effects>0;
+      if(enabled && !this.ssao) {
+        const pass=new this.OcclusionPass(this.scene,this.camera,window.innerWidth,window.innerHeight);
+        pass.kernelRadius=8;
+        pass.minDistance=.005;
+        pass.maxDistance=.1;
+        this.composer.insertPass(pass,1);
+        this.ssao=pass;
+      } else if (!enabled && this.ssao) {
+        this.composer.removePass(this.ssao);
+        this.ssao.dispose();
+        this.ssao=null;
+      }
+    }
+
     /* Applies a graphics preset + overrides at runtime. Returns resolved values. */
     applyGraphics(settingsPatch) {
       const GS = LD.Scene3D.GraphicsSettings;
@@ -154,6 +166,7 @@
       if (!this.ready) return q;
       const T = this.THREE;
       try {
+        this._syncOcclusion();
         if (this.renderer.shadowMap) {
           this.renderer.shadowMap.enabled = !!q.shadows;
           this.renderer.shadowMap.needsUpdate = true;
@@ -205,9 +218,10 @@
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
-      if (this.composer) this.composer.setSize(w, h);
-      if (this.bloom) this.bloom.resolution.set(w, h);
-      if (this.ssao) this.ssao.setSize(w, h);
+      if (this.composer) {
+        if (pr!==this.effectivePixelRatio) this.composer.setPixelRatio(pr);
+        this.composer.setSize(w,h);
+      }
       this.effectivePixelRatio = pr;
     }
 
@@ -445,6 +459,10 @@
       window.removeEventListener('resize', this._resizeHandler);
       if (LD.Scene3D.Environment) LD.Scene3D.Environment.clear(this.scene);
       if (this.envRT) this.envRT.dispose();
+      if (this.composer) {
+        for(const pass of this.composer.passes) pass.dispose?.();
+        this.composer.dispose();
+      }
       if (this.renderer) this.renderer.dispose();
     }
   }
