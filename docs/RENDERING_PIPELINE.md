@@ -49,9 +49,11 @@ replace those systems.
 
 The current composer is HDR-capable when the renderer supports a half-float target;
 the grade pass is intentionally before `OutputPass` so tone mapping and sRGB
-conversion remain in one place. The current grade shader is a strong baseline
-(contrast, saturation, split toning, vignette, grain) and is being extended with
-profiles, white balance, shadow/highlift control and sharpening.
+conversion remain in one place. The grade pass now supports six cinematic profiles
+plus white-balance, shadow/highlight and sharpen controls while preserving HDR
+values. Planar reflections include oblique clipping, resolution scaling and
+frame skipping. Volumetric fog includes height/distance scattering and headlight
+shafts. The PBR generator now emits AO, metalness and displacement maps.
 
 ## Research references
 
