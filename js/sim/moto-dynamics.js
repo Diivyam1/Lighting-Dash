@@ -171,7 +171,7 @@
       const k = w.isFront ? susp.springF : susp.springR;
       const c = compVel >= 0 ? (w.isFront ? susp.damperBumpF : susp.damperBumpR) : (w.isFront ? susp.damperReboundF : susp.damperReboundR);
       const staticLoad = w.isFront ? (weightF + dfFront - longTransfer) : (weightR + dfRear + longTransfer);
-      w.normalLoad = w.grounded ? Math.max(0, staticLoad + compVel * c * 0.1) : 0;
+      w.normalLoad = w.grounded ? Math.max(0, staticLoad + (w.compression-Math.min(.06,susp.travel*.4))*k*.22 + compVel * c * 0.1) : 0;
     }
     motoState.offroad = offroad;
 
@@ -229,43 +229,25 @@
       const leanPenalty = 1 - clamp((Math.abs(motoState.leanRad) / maxLeanRad) * 0.32, 0, 0.35);
       const rearPedal = !w.isFront && controls.handbrake ? vehicle.brakes.maxForce*.32 : 0;
       const effBrake = Math.max(rearPedal,brakeF) * leanPenalty;
-      const reqLong = driveF - (Math.abs(vWheelLong) > 0.15 ? Math.sign(vWheelLong) * effBrake : 0);
-      const maxGrip = Math.max(10, w.normalLoad * vehicle.tire.peakMu * surf.grip);
-      let slipRatio = clamp(reqLong / Math.max(maxGrip * 1.15, 1), -1.5, 1.5);
-
-      if (absEnabled && effBrake > 120 && slipRatio < -0.22 && Math.abs(vWheelLong) > 2.0) {
-        absTriggered = true;
-        slipRatio = -0.14;
-      }
-      if (tcEnabled && driveF > 0 && slipRatio > 0.22 && Math.abs(vWheelLong) > 0.5) {
-        tcTriggered = true;
-        slipRatio = 0.14;
-      }
-
-      const thermalMul = motoState.tireSimActive
-        ? Tire.thermalGripMultiplier(w.tempC, vehicle.tire.optimalTempC || 88, w.wear)
-        : 1.0;
-
-      const forces = Tire.computeTireForces({
-        normalLoad: w.normalLoad,
-        slipRatio: slipRatio,
-        slipAngle: slipAngle,
-        tire: vehicle.tire,
-        surfaceGrip: surf.grip * (controls.grip ?? 1),
-        thermalMul: thermalMul,
-        damageMul: 1 - clamp((dmg.wheelGripLoss && dmg.wheelGripLoss[w.id]) || 0, 0, 0.4),
-        camberRad: motoState.leanRad
-      });
-
-      forces.fx = Math.sign(forces.fx)*Math.min(Math.abs(forces.fx),Math.abs(reqLong));
+      // Bound the braking impulse at crawling speed to avoid reversing in one tick.
+      const stopForce = Math.min(effBrake,Math.abs(vWheelLong)*totalMass/(2*dt));
+      const reqLong=driveF-Math.sign(vWheelLong)*stopForce;
+      const thermal=motoState.tireSimActive ?
+        Tire.thermalGripMultiplier(w.tempC,vehicle.tire.optimalTempC||85,w.wear) : 1;
+      const forces=Tire.contact(w,vehicle.tire,reqLong,slipAngle,surf.grip*(controls.grip??1),
+        thermal,1-clamp(dmg.wheelGripLoss?.[w.id]||0,0,.45),vWheelLong,stopForce>0,
+        absEnabled,tcEnabled && driveF!==0,false,motoState.leanRad);
+      const slipRatio=forces.slipRatio;
+      absTriggered ||= forces.abs;
+      tcTriggered ||= forces.tc;
       w.fx = forces.fx;
       w.fy = forces.fy;
       w.slipRatio = slipRatio;
       w.slipAngle = slipAngle;
       w.locked = forces.locked;
       w.spinning = forces.spinning;
-      w.skidIntensity = clamp(Math.max(0, forces.utilization - 0.74) / 0.26, 0, 1);
-      w.wheelOmega = w.locked ? 0 : (vWheelLong / Math.max(vehicle.wheelRadius, 0.1));
+      w.skidIntensity = clamp((Math.max(Math.abs(slipRatio),Math.abs(slipAngle)*1.6)-.17)*4,0,1);
+      w.wheelOmega = w.locked ? 0 : (vWheelLong + slipRatio*Math.abs(vWheelLong)) / vehicle.wheelRadius;
       w.wheelSpinAngle += w.wheelOmega * dt;
 
       if (motoState.tireSimActive) {
@@ -312,7 +294,7 @@
       motoState.latAccel = 0;
     } else {
       const aLong = sumFx / totalMass;
-      motoState.longAccel = aLong;
+      motoState.longAccel += (aLong-motoState.longAccel)*-Math.expm1(-dt*22);
       motoState.latAccel = sumFy / totalMass;
       bridge.applyForceWorld(body.id, fwdX * sumFx + rightX * sumFy, 0, fwdZ * sumFx + rightZ * sumFy, dt);
     }
