@@ -107,6 +107,18 @@ console.log('240 dry/wet vehicle and track pairs passed, including the finish-li
   const fx=new LD.Damage.EffectsSystem({THREE:T,scene:new T.Scene()});
   assert(!fx.emitSkidMark('FL',0,0,0,0,1));
   assert(fx.emitSkidMark('FL',.5,.1,.5,0,1));
+  fx.emitSmoke({x:0,y:0,z:0},1);
+  const plume=fx.smoke.find(p=>p.active);
+  const mask=plume.mesh.material.map.image.data;
+  assert.equal(mask[3],0);
+  assert(mask[(32*64+32)*4+3]>155);
+  const lens=new T.PerspectiveCamera();
+  lens.position.set(plume.x,plume.y,plume.z);
+  fx.update(.01,lens);
+  assert.equal(plume.mesh.material.opacity,0);
+  lens.position.z+=5;
+  fx.update(.01,lens);
+  assert(plume.mesh.material.opacity>0);
   const skid=fx.skids[0].mesh;
   assert(skid.material.map && skid.rotation.x<0 && skid.position.x===.25);
   fx.emitSkidMark('FL',0,0,0,0,0);

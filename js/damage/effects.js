@@ -88,11 +88,25 @@
         this.sparks.push({ active: false, life: 0, maxLife: 0.35, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, mesh: mesh });
       }
 
+      let haze;
+      if (canRender) {
+        // A shared, feathered density mask avoids sharp billboard edges.
+        const pixels = new Uint8Array(64*64*4).fill(255);
+        for(let i=0;i<4096;i++){
+          const x=((i%64)-31.5)/31, y=((i>>6)-31.5)/31;
+          const noise=.84+.09*Math.cos(x*13+y*7)+.07*Math.sin(y*16-x*12);
+          const density=Math.max(0,1-x*x-y*y);
+          pixels[4*i+3]=Math.round(255*density*density*noise);
+        }
+        haze=new T.DataTexture(pixels,64,64);
+        haze.magFilter=haze.minFilter=T.LinearFilter;
+        haze.needsUpdate=true;
+      }
       for (let i = 0; i < this.maxSmoke; i++) {
         let mesh = null;
         if (canRender) {
           const mat = new T.MeshBasicMaterial({
-            color: 0xd1d5db,
+            color: 0xd1d5db, map: haze,
             transparent: true,
             opacity: 0,
             depthWrite: false,
@@ -418,7 +432,8 @@
           const frac = p.life / p.maxLife;
           p.mesh.position.set(p.x, p.y, p.z);
           p.mesh.scale.set(p.size, p.size, 1);
-          p.mesh.material.opacity = p.baseOpacity * frac;
+          const visibility=camera?.position ? clamp((camera.position.distanceTo(p.mesh.position)-.6)/2,0,1) : 1;
+          p.mesh.material.opacity = p.baseOpacity * frac * visibility;
           if (camera && camera.quaternion) {
             p.mesh.quaternion.copy(camera.quaternion);
           }
