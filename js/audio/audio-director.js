@@ -28,10 +28,10 @@
   const STORAGE_KEY = 'lightingdash.audio.v1';
   const LS = {
     get: function () {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) { return null; }
+      try { return JSON.parse((LD.PlayerStorage || localStorage).getItem(STORAGE_KEY) || 'null'); } catch (e) { return null; }
     },
     set: function (v) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(v)); } catch (e) { /* ignore */ }
+      try { (LD.PlayerStorage || localStorage).setItem(STORAGE_KEY, JSON.stringify(v)); } catch (e) { /* ignore */ }
     }
   };
 

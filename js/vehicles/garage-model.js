@@ -54,7 +54,7 @@
       axle.add(spin);
       exterior.add(pivot);
       const wheelWidth = bike ? (key === 'FrontR' ? 0.14 : 0.20) : 0.28;
-      LD.Scene3D.VehicleMeshes.addWheelHardware(T, axle, profile.wheelRadius, wheelWidth);
+      LD.Scene3D.VehicleMeshes.addWheelHardware(T, pivot, profile.wheelRadius, wheelWidth, axle);
       wheels.push({pivot,spin:axle,ride:pivot.position.y});
     }
     let contact;

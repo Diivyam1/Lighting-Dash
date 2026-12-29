@@ -11,6 +11,7 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <link rel="stylesheet" href="css/paddock.css">
 <link rel="stylesheet" href="css/pit.css">
+<link rel="stylesheet" href="css/driver.css">
 </head>
 <body>
 <canvas id="game" aria-label="Lighting Dash classic race track"></canvas>
@@ -126,6 +127,7 @@
     <label class="sim-row"><span>Automatic optimization</span><input id="sim-auto-optimize" type="checkbox" checked></label>
     <div class="sim-row"><span id="sim-gpu-tier">Detected device tier: high</span></div>
     <div class="sim-drawer-actions">
+      <label class="sim-row">Live telemetry (F8)<input type="checkbox" id="dev-stats"></label>
       <button id="sim-perf-test-btn" class="btn small" type="button">RUN 5 s PERF TEST</button>
     </div>
     <div id="sim-perf-report" class="sim-perf-report"></div>
@@ -192,7 +194,7 @@
 
 <!-- HOME / LANDING PAGE -->
 <div id="home" class="overlay">
-  <header class="pit-header"><span class="bolt" aria-hidden="true">ϟ</span> LIGHTING <i>DASH</i><span id="home-credits"></span></header>
+  <header class="pit-header"><span class="bolt" aria-hidden="true">ϟ</span> LIGHTING <i>DASH</i><span id="home-credits"></span><button id="driver-open">Sign in</button></header>
   <div id="hero-stage"><span id="hero-index"></span>
     <div id="turntable"><canvas id="show-car" aria-label="Selected 3D vehicle. Drag to rotate."></canvas><span id="studio-status">Preparing vehicle…</span></div>
   </div>
@@ -474,7 +476,35 @@
   </div>
 </div>
 
+<dialog id="driver-dialog" aria-labelledby="driver-title">
+  <button type="button" aria-label="Close" id="driver-close">&#215;</button>
+  <small>LIGHTING DASH &nbsp; / &nbsp; DRIVER ID</small>
+  <h2 id="driver-title">Driver sign-in</h2>
+  <form id="driver-form" method="dialog">
+    <label>Driver name<input id="driver-name" autocomplete="username" required pattern="[A-Za-z0-9_\-]{3,24}" maxlength="24" placeholder="3-24 letters, numbers, _ or -"></label>
+    <label>Password<input id="driver-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required placeholder="At least 12 characters"></label>
+    <label hidden id="recovery-label">One-time recovery code<input id="driver-code" disabled required autocomplete="off" pattern="[a-f0-9]{64}" maxlength="64"></label>
+    <button id="driver-action">Sign in</button>
+    <button id="driver-forgot" type="button">Use recovery code</button>
+    <button id="driver-switch" type="button">Create account</button>
+  </form>
+  <section id="driver-profile" hidden>
+    <p id="driver-status"></p><div id="driver-results"></div>
+    <button id="driver-resolve" hidden>Review local save</button>
+    <details><summary>Generate a recovery code</summary>
+      <form id="driver-verify" method="dialog">
+        <label>Confirm password<input type="password" id="driver-confirm" autocomplete="current-password" required minlength="12" maxlength="128"></label>
+        <button>Replace recovery code</button>
+      </form>
+      <output id="driver-once"></output>
+    </details>
+    <button id="driver-logout">Sign out</button>
+  </section>
+  <p id="driver-message" role="alert"></p>
+</dialog>
+<script id="driver-data" type="application/json"><!--driver-snapshot--></script>
 <script src="js/config.js"></script>
+<script src="js/player.js"></script>
 <script src="js/utils.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>

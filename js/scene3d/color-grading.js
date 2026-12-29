@@ -67,17 +67,17 @@
           vec4 base = texture2D(tDiffuse, vUv);
           vec3 c = base.rgb;
           vec3 original = c;
-          c = (c - 0.5) * uContrast + 0.5;
+          c = (c - 0.18) * uContrast + 0.18;
           float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
           c = mix(vec3(l), c, uSaturation);
           c.r += uTemperature * 0.06;
           c.b -= uTemperature * 0.06;
           vec3 tint = mix(uShadowTint, uHighlightTint, smoothstep(0.12, 0.86, l));
           c += tint * (1.0 - abs(c * 2.0 - 1.0)) * 0.075;
-          c = mix(c, c + uShadows * 0.15, smoothstep(0.45, 0.0, l));
+          c = mix(c, c + uShadows * 0.15, (1.0-smoothstep(0.0, 0.45, l)));
           c = mix(c, c + uHighlights * 0.15, smoothstep(0.55, 1.0, l));
           vec2 q = vUv - 0.5;
-          float v = smoothstep(0.86, 0.32, length(q * vec2(1.0, 1.14)));
+          float v = 1.0-smoothstep(0.32, 0.86, length(q * vec2(1.0, 1.14)));
           c *= mix(1.0, 0.62 + 0.38 * v, uVignette * 0.9);
           if (uSharpen > 0.0) {
             vec3 n0 = texture2D(tDiffuse, vUv + vec2(uTexelSize.x, 0.0)).rgb;

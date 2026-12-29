@@ -2,6 +2,16 @@
 
 Race cars and motorcycles in WebGL, or pick **Classic 2D** for the original arcade game. All 40 machines in the 3D garage are available from the start.
 
+## Driver accounts and live telemetry
+
+Use **Node.js 24** and run `node server.js` from the repository root. Open [localhost:3001](http://localhost:3001). No package installation is required. The server creates and migrates SQLite at `~/.lighting-dash/players.sqlite`. Override the path with `LD_DATABASE` before startup if needed. Keep the database outside the web directory.
+
+Select **Sign in** and then **New driver? Create account**. Each driver has a separate career. Create a single-use recovery code in your profile before you need it. A star next to your name indicates unsaved changes or a sync issue. Open your profile for details. Guest progress stays separate. The single-file offline export supports guest play only.
+
+Press **F8** in a 3D race to toggle live frame, physics, rendering, particle and memory statistics. Low is the best starting point for 60 FPS on the tested laptop. Higher presets add wet-road reflections, bloom, fog and grading. Ultra adds ambient occlusion.
+
+See [setup, migrations, performance comparison, test coverage and licenses](docs/DRIVER_AND_RENDERING_QA.md). Run `npm test` with npm installed, or run the six Node scripts listed in package.json individually.
+
 ## Phase 4.1 driving notes
 
 In a normal 3D race, **D** steers right even when held. To watch the AI drive, open the game with `?demo=1` for a single spectator session. When resuming or reconnecting a controller, centre the stick and release the triggers before driving. Brake takes priority over throttle.
@@ -127,7 +137,7 @@ js/sim/             Vehicle physics, damage integration and garage bridge
 data/vehicles/      Generated vehicle catalogue and asset manifest JSON
 tools/              Vehicle catalogue registry generator
 tests/              Browser acceptance suites (Phases 3-5 and Phases 2, 6, 7, 8)
-server.js           Zero-dependency static server for local play
+server.js           Local HTTP server with SQLite driver accounts
 ```
 
 ## Credits

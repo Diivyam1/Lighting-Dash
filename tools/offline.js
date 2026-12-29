@@ -29,7 +29,8 @@ const html=read('index.html')
     .replaceAll('../../vendor/','vendor/')
     .replace('loadAsync(vehicle.asset.glb)','loadAsync(localModel(vehicle.asset.glb))')
     .replace('fetch(status.glb','fetch(localModel(status.glb)')));
-const checks=process.argv.includes('--checks');
-const output=checks ? html.replace('</body>',()=>script(read('tests/browser41.js'))+'</body>') : html;
-const destination=process.argv.slice(2).find(arg=>arg!=='--checks');
+const graphics=process.argv.includes('--graphics-checks');
+const checks=graphics||process.argv.includes('--checks');
+const output=checks ? html.replace('</body>',()=>script(read(graphics?'tests/wet-grid.js':'tests/browser41.js'))+'</body>') : html;
+const destination=process.argv.slice(2).find(arg=>!arg.startsWith('--'));
 fs.writeFileSync(destination||(checks?'check41.html':'Lighting-Dash.html'),output);

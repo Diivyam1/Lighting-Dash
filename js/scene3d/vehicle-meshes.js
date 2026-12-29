@@ -15,19 +15,34 @@
     return new Float32Array(mesh.geometry.attributes.position.array);
   }
 
-  function addWheelHardware(THREE, pivot, radius, width) {
-    /* Brake discs and calipers stay on the axle, so they do not spin or steer. */
+  function addWheelHardware(THREE, pivot, radius, width, rotor = pivot) {
+    /* Rotors turn with the wheel, calipers follow only the steering knuckle. */
     const discMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.36, metalness: 0.9 });
     const caliperMat = new THREE.MeshStandardMaterial({ color: 0xb8452f, roughness: 0.42, metalness: 0.55 });
-    const discGeo = new THREE.CylinderGeometry(radius * 0.54, radius * 0.54, width * 0.22, 20);
-    const caliperGeo = new THREE.BoxGeometry(width * 0.24, radius * 0.26, radius * 0.36);
+    const ring=new THREE.Shape();
+    ring.absarc(0,0,radius*.54,0,2*Math.PI,false);
+    function bore(x,y,r){
+      const hole=new THREE.Path();
+      hole.absarc(x,y,r,0,2*Math.PI,true);
+      ring.holes.push(hole);
+    }
+    bore(0,0,radius*.22);
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8, r=radius*(i%2?.405:.473);
+      bore(Math.cos(a)*r,Math.sin(a)*r,radius*.029);
+    }
+    const discGeo=new THREE.ExtrudeGeometry(ring,{depth:.014,curveSegments:4,bevelEnabled:false});
+    discGeo.center();
+    const caliperGeo=new THREE.CapsuleGeometry(radius*.082,radius*.21,3,8);
+    caliperGeo.scale(1,1,1.55);
+    caliperMat.metalness=.38;
     for (const side of [-1, 1]) {
       const disc = new THREE.Mesh(discGeo, discMat);
-      disc.rotation.z = Math.PI / 2;
+      disc.rotation.y = Math.PI / 2;
       disc.position.x = side * (width * 0.5 + 0.012);
-      pivot.add(disc);
+      rotor.add(disc);
       const caliper = new THREE.Mesh(caliperGeo, caliperMat);
-      caliper.position.set(side * (width * 0.5 + 0.1), radius * 0.02, radius * 0.3);
+      caliper.position.set(side * (width * 0.5 + 0.025), radius * 0.02, radius * 0.44);
       pivot.add(caliper);
     }
   }
@@ -61,7 +76,7 @@
     lugRing.rotation.y = Math.PI / 2;
     spin.add(tire, rim, spoke, hub, lugRing);
     pivot.add(spin);
-    addWheelHardware(THREE, pivot, radius, width);
+    addWheelHardware(THREE, pivot, radius, width, spin);
 
     const tread = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.002, 0.018, 6, 40), tireMat);
     tread.rotation.y = Math.PI / 2;

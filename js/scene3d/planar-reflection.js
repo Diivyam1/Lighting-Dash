@@ -90,6 +90,7 @@
     }
 
     setWetness(value) {
+      if(this.wetness<=.02 && value>.02)this._forceUpdate=true;
       this.wetness = Math.max(0, Math.min(1, Number(value) || 0));
       this._syncOverlay();
     }
@@ -101,7 +102,12 @@
     }
 
     _syncOverlay() {
-      if (this.overlay) this.overlay.visible = this.enabled && this.wetness > 0.02;
+      if (!this.overlay) return;
+      this.overlay.visible = this.enabled && this.wetness > 0.02;
+      const u=this.overlay.material.uniforms;
+      u.uWetness.value=this.wetness;
+      u.uRain.value=this.sceneMgr.identity?.rain||0;
+      u.uTime.value=performance.now()*.001;
     }
 
     _applyObliqueClip() {
@@ -155,7 +161,7 @@
     }
 
     render() {
-      if (!this.enabled || !this.target || !this.sceneMgr.ready) return;
+      if (!this.overlay?.visible || !this.enabled || !this.target || !this.sceneMgr.ready) return;
       const q = this.sceneMgr.quality;
       if (!q || q.id === 'low' || q.reflections === false || (q.effects || 0) <= 0) return;
       this.frame++;
@@ -173,13 +179,17 @@
       hide(this.road);
       hide(this.apron);
       hide(this.sceneMgr.ground);
+      const shadows=this.renderer.shadowMap;
+      const previous=shadows.autoUpdate;
+      if(this.sceneMgr.sun?.shadow.map)shadows.autoUpdate=false;
       try {
         this.renderer.setRenderTarget(this.target);
         this.renderer.clear();
         this.renderer.render(this.scene, this.virtualCamera);
       } catch (e) {
-        this.enabled = false;
+        this.setEnabled(false);
       } finally {
+        shadows.autoUpdate=previous;
         for (const pair of hidden) pair[0].visible = pair[1];
         this.renderer.setRenderTarget(null);
       }

@@ -348,7 +348,8 @@
       apron.material.displacementMap = apronSet.displacementMap || null;
       apron.material.normalScale.set(1.1, 1.1);
       apron.material.aoMapIntensity = 1.1;
-      apron.material.displacementScale = 0.12;
+      // The apron spans the road and sits 6 cm below it. Keep displacement below that gap.
+      apron.material.displacementScale = 0.035;
       apron.material.metalness = 0.0;
       apron.material.bumpMap = null;
       apron.material.bumpScale = 0;
@@ -384,7 +385,7 @@
       tReflection: { value: whiteTex },
       uMap: { value: sheenMap },
       uMapRepeat: { value: sheenRepeat.clone() },
-      uWetness: { value: 0 },
+      uWetness: { value: 0 }, uTime:{value:0}, uRain:{value:0},
       uTint: { value: new THREE.Color(road.material.color) },
       uReflectionVP: { value: new THREE.Matrix4() }
     };
@@ -395,14 +396,14 @@
         varying vec2 vUv;
         varying vec3 vWorld;
         varying vec3 vNormal;
-        varying vec2 vReflectionUv;
+        varying vec4 vReflectionClip;
         void main() {
           vUv = uv;
           vec4 world = modelMatrix * vec4(position, 1.0);
           vWorld = world.xyz;
           vNormal = normalize(mat3(modelMatrix) * normal);
           vec4 clip = uReflectionVP * world;
-          vReflectionUv = clip.xy / max(clip.w, 0.0001) * 0.5 + 0.5;
+          vReflectionClip = clip;
           gl_Position = projectionMatrix * viewMatrix * world;
         }
       `,
@@ -410,30 +411,41 @@
         uniform sampler2D tReflection;
         uniform sampler2D uMap;
         uniform vec2 uMapRepeat;
-        uniform float uWetness;
+        uniform float uWetness, uTime, uRain;
         uniform vec3 uTint;
         varying vec2 vUv;
         varying vec3 vWorld;
         varying vec3 vNormal;
-        varying vec2 vReflectionUv;
+        varying vec4 vReflectionClip;
         void main() {
-          vec3 base = texture2D(uMap, vUv * uMapRepeat).rgb;
-          vec3 refl = texture2D(tReflection, vReflectionUv).rgb;
-          vec3 viewDir = normalize(cameraPosition - vWorld);
-          float fres = pow(1.0 - clamp(dot(normalize(vNormal), viewDir), 0.0, 1.0), 2.5);
-          float k = clamp(uWetness * (0.18 + 0.82 * fres), 0.0, 0.88);
-          vec3 color = mix(base * uTint, refl * uTint, k);
-          gl_FragColor = vec4(color, 1.0);
+          vec2 road=vWorld.xz;
+          vec2 grain=texture2D(uMap,vUv*uMapRepeat).rg;
+          float pools=smoothstep(-.65,.65,sin(dot(road,vec2(.57,.31)))+.55*sin(road.y*1.8+sin(road.x)));
+          vec2 grid=road*1.8;
+          float seed=fract(sin(dot(floor(grid),vec2(71.2,39.5)))*1743.42);
+          float age=fract(uTime*1.7+seed*7.);
+          vec2 p=fract(grid)-.35-.3*vec2(seed,fract(seed*8.));
+          float d=length(p);
+          float ring=(1.-smoothstep(.005,.04,abs(d-age*.27)))*(1.-age)*uRain;
+          float nearMask=1.-smoothstep(10.,38.,length(cameraPosition-vWorld));
+          vec2 uv=vReflectionClip.xy/max(vReflectionClip.w,.0001)*.5+.5+nearMask*((grain-.5)*.004+p*ring*.055);
+          vec2 edge=min(uv,1.-uv);
+          float border=smoothstep(.0,.045,min(edge.x,edge.y));
+          vec3 refl=texture2D(tReflection,clamp(uv,0.,1.)).rgb;
+          vec3 viewDir=normalize(cameraPosition-vWorld);
+          float fres=pow(1.-clamp(abs(dot(normalize(vNormal),viewDir)),0.,1.),3.);
+          float alpha=uWetness*(.22+.47*fres)*(.33+.67*pools)*border;
+          gl_FragColor=vec4(refl+vec3(.17,.22,.29)*ring*nearMask,alpha);
         }
       `,
-      transparent: false,
+      transparent: true,
       depthWrite: false,
-      side: THREE.FrontSide
+      side: THREE.DoubleSide, forceSinglePass:true
     });
     const sheen = new THREE.Mesh(road.geometry.clone(), sheenMat);
     {
       const pos = sheen.geometry.getAttribute('position');
-      for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + 0.035);
+      for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) + 0.014);
       pos.needsUpdate = true;
       sheen.geometry.computeVertexNormals();
     }

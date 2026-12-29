@@ -11,9 +11,9 @@
   }
   for(const key of ['weather','time','flashes']) {
     const el=$('sim-'+key);
-    try {el.value=localStorage.getItem('lightingdash.'+key)||el.value;} catch {}
+    try {el.value=(LD.PlayerStorage || localStorage).getItem('lightingdash.'+key)||el.value;} catch {}
     el.onchange=()=>{
-      try {localStorage.setItem('lightingdash.'+key,el.value);} catch {}
+      try {(LD.PlayerStorage || localStorage).setItem('lightingdash.'+key,el.value);} catch {}
       settings();
     };
   }
@@ -175,6 +175,7 @@
       head.position.set(pos.x+dx*2.6,pos.y+.43,pos.z+dz*2.6);
       head.target.position.set(pos.x+dx*24,pos.y-1,pos.z+dz*24);
       if(spray.visible) {
+        env.sprayCount=0;
         for(let i=0;i<count;i++)positions[3*i+1]-=dt*1.8;
         for(const e of motion.field) {
           if(e.dyn.speedMs<6)continue;
@@ -187,6 +188,7 @@
             positions[k]=a.x-back*x+side*z;positions[k+1]=a.y+Math.random()*.8-.35;positions[k+2]=a.z-back*z-side*x;
           }
         }
+        for(let i=1;i<positions.length;i+=3)if(positions[i]>pos.y-1)env.sprayCount++;
         mist.attributes.position.needsUpdate=true;
       }
     };

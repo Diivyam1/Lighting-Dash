@@ -1,0 +1,23 @@
+CREATE TABLE users(
+ id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+ salt TEXT NOT NULL, hash BLOB NOT NULL, lastPlayed INTEGER NOT NULL,
+ version INTEGER NOT NULL DEFAULT 0
+) STRICT;
+CREATE TABLE sessions(
+ hash TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users ON DELETE CASCADE, expires INTEGER NOT NULL
+) STRICT;
+CREATE INDEX session_expiry ON sessions(expires);
+CREATE INDEX session_owner ON sessions(owner);
+CREATE TABLE saves(
+ owner TEXT NOT NULL REFERENCES users ON DELETE CASCADE, key TEXT NOT NULL, value TEXT NOT NULL,
+ PRIMARY KEY(owner,key)
+) STRICT;
+CREATE TABLE races(
+ owner TEXT NOT NULL REFERENCES users ON DELETE CASCADE, id TEXT NOT NULL,
+ track TEXT NOT NULL, car TEXT NOT NULL, mode TEXT NOT NULL,
+ place INTEGER NOT NULL, lap INTEGER, at INTEGER NOT NULL,
+ PRIMARY KEY(owner,id)
+) STRICT;
+CREATE INDEX recent_races ON races(owner,at DESC);
+CREATE INDEX lap_records ON races(owner,track,lap);
+PRAGMA user_version=1;

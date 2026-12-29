@@ -99,10 +99,16 @@
     const app = simApp();
     if (!app || !app.sceneMgr || !app.sceneMgr.ready) return 'PERF: 3D scene idle';
     const p = app.sceneMgr.getPerfStats();
-    return 'FPS ' + p.fps + ' · FRAME ' + p.frameMs.toFixed(1) + ' ms · DRAW ' + p.drawCalls +
-      ' · TRI ' + Math.round(p.triangles / 1000) + 'k · TEX ' + p.textures +
-      (p.jsHeapMb != null ? ' · HEAP ' + p.jsHeapMb + ' MB' : '') +
-      ' · ' + p.preset.toUpperCase() + ' @ ' + Number(p.pixelRatio).toFixed(2) + 'x';
+    const m=app.sceneMgr, env=m.environment, w=env?.weather;
+    const fx=app.effects.getStats();
+    const active=fx.sparks+fx.debris+fx.smoke+(w?.drops||w?.flakes||w?.motes||0)+(env?.sprayCount||0);
+    return [
+      'FPS '+(1000/(p.currentMs||Infinity)).toFixed(1)+'   AVG '+p.avgFPS.toFixed(1)+'   MIN '+p.minFPS.toFixed(1),
+      'FRAME '+p.currentMs.toFixed(2)+' ms   PHYS '+p.physicsMs.toFixed(2)+'   RENDER '+p.renderMs.toFixed(2),
+      'DRAWS '+p.drawCalls+'   TRI '+p.triangles.toLocaleString()+'   VISIBLE '+m.visibleObjects(),
+      'PARTICLES '+active+'   GEO '+p.geometries+'   TEX '+p.textures,
+      p.preset.toUpperCase()+'   '+p.pixelRatio.toFixed(2)+'x'+(p.jsHeapMb==null?'':'   JS HEAP '+p.jsHeapMb+' MB')
+    ].join('\n');
   }
 
   function tickPerf() {
@@ -111,7 +117,7 @@
     const app = simApp();
     const ready = !!(app && app.sceneMgr && app.sceneMgr.ready && app.active);
     el.classList.toggle('hidden', !ready);
-    if (ready) el.textContent = perfText();
+    if (ready && $('dev-stats').checked) el.textContent = perfText();
   }
 
   /* Runs a short frame-rate sample and stores the report (acceptance aid). */
@@ -226,6 +232,18 @@
     }
     const bench = $('sim-perf-test-btn');
     if (bench) bench.addEventListener('click', function () { runBenchmark(5); });
+    const toggle=$('dev-stats');
+    toggle.onchange=()=>{
+      document.body.classList.toggle('show-stats',toggle.checked);
+      tickPerf();
+    };
+    window.addEventListener('keydown',e=>{
+      if(e.code==='F8'&&!e.repeat){e.preventDefault();toggle.click();}
+    });
+    document.addEventListener('visibilitychange',()=>{
+      const mgr=simApp()?.sceneMgr;
+      if(mgr)mgr._perf.last=0;
+    });
     ui.perfTimer = setInterval(tickPerf, 500);
     tickPerf();
   }

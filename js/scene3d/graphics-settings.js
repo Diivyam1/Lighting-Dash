@@ -62,14 +62,14 @@
 
   function load() {
     try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      const raw = JSON.parse((LD.PlayerStorage || localStorage).getItem(STORAGE_KEY) || 'null');
       if (raw && typeof raw === 'object') return Object.assign({}, DEFAULT_SETTINGS, raw);
     } catch (e) { /* ignore */ }
     return null;
   }
 
   function save(s) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
+    try { (LD.PlayerStorage || localStorage).setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
   }
 
   /* Conservative device capability detection. Never enables the heaviest
@@ -122,6 +122,7 @@
       const resolutionScale = Math.max(0.5, Math.min(1.5, Number(s.resolutionScale) || p.resolutionScale || 1));
       return Object.assign({}, p, {
         resolutionScale: resolutionScale,
+        autoOptimize:s.autoOptimize!==false,
         shadows: s.shadows !== false && p.shadows,
         reflections: s.reflections !== false && p.reflections,
         environmentMap: s.reflections !== false && p.environmentMap,

@@ -127,7 +127,7 @@
 
     loadSettings() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = (LD.PlayerStorage || localStorage).getItem(STORAGE_KEY);
         if (!raw) return;
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
@@ -141,7 +141,7 @@
 
     saveSettings() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings));
+        (LD.PlayerStorage || localStorage).setItem(STORAGE_KEY, JSON.stringify(this.settings));
       } catch (e) { /* ignore storage errors */ }
     }
 

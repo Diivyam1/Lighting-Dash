@@ -1,4 +1,4 @@
-/* Lighting Dash — tiny zero-dependency static file server for local play. */
+/* Lighting Dash — static files and driver accounts for local play. */
 'use strict';
 
 const http = require('http');
@@ -7,7 +7,10 @@ const path = require('path');
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT) || 3001;
-const HOST = process.env.HOST || '0.0.0.0';
+const HOST = process.env.HOST || '127.0.0.1';
+const origin = process.env.LD_ORIGIN || 'http://localhost:' + PORT;
+if (!['http://localhost:'+PORT,'http://127.0.0.1:'+PORT].includes(origin) && !origin.startsWith('https://')) throw Error('Use HTTPS outside localhost');
+const players = require('./accounts')(origin);
 
 const TYPES = {
   '.mjs': 'text/javascript; charset=utf-8',
@@ -33,8 +36,15 @@ const server = http.createServer(function (req, res) {
     res.end('Bad request');
     return;
   }
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('X-Frame-Options','DENY');
+  if (req.headers.host !== new URL(origin).host) {res.writeHead(403);return res.end('Open '+origin);}
+  if(urlPath.startsWith('/api/')) return players.handle(req,res,urlPath);
   if (urlPath === '/') urlPath = '/index.html';
 
+  if(!/^\/(index\.html|tests\/(?:acceptance|phases-2-6-7-8)\.(?:html|js)|(?:js|css|assets|vendor|data)\/[a-zA-Z0-9_.\/-]+\.(?:css|m?js|glb|json|png|jpg|svg))$/.test(urlPath) || urlPath.includes('..')){
+    res.writeHead(404);return res.end();
+  }
   const filePath = path.normalize(path.join(ROOT, urlPath));
   if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
     res.writeHead(403);
@@ -54,6 +64,14 @@ const server = http.createServer(function (req, res) {
         res.end('Server error');
         return;
       }
+      if(urlPath==='/index.html'){
+        try{
+          const snapshot=JSON.stringify(players.snapshot(req)).replaceAll('<','\\u003c');
+          const page=Buffer.from(data.toString().replace('<!--driver-snapshot-->',()=>snapshot));
+          res.writeHead(200,{'Content-Type':TYPES['.html'],'Cache-Control':'private, no-store'});
+          return res.end(page);
+        }catch{res.writeHead(503);return res.end('Profile temporarily unavailable. Retry shortly.');}
+      }
       const type = TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream';
       res.writeHead(200, {
         'Content-Type': type,
@@ -65,6 +83,8 @@ const server = http.createServer(function (req, res) {
   });
 });
 
-server.listen(PORT, HOST, function () {
-  console.log('Lighting Dash is running at http://localhost:' + PORT);
+server.on('close',players.close);
+module.exports=server;
+if(require.main===module) server.listen(PORT, HOST, function () {
+  console.log('Lighting Dash is running at ' + origin);
 });
