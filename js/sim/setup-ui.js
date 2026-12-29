@@ -59,6 +59,8 @@ window.addEventListener('DOMContentLoaded', () => {
     const s = setups.apply(app,id);
     if (previous !== id) byId('pit-save').textContent = 'Saved per vehicle';
     previous = id;
+    byId('sim-repair-btn').hidden=!app.active;
+    byId('sim-perf-test-btn').hidden=!app.active;
     byId('pit-machine').textContent = p.name;
     slots.forEach((b,i)=>b.setAttribute('aria-pressed',i===sheet.active));
     trims.forEach(sync=>sync(s,p));

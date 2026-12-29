@@ -20,15 +20,17 @@
 #sim-drawer input{accent-color:var(--accent);cursor:pointer}
 #sim-drawer select{max-width:55%;font-size:12px;background:#111e31;color:#fff}
 .pit-trim output{font:600 12px monospace;text-align:right;color:var(--accent)}
-.pit-footer{margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:6px;color:#bac7d4}
+.setup-footer{margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:6px;color:#bac7d4}
 #sim-drawer [data-panel]{margin-top:10px}
 #sim-drawer h4 {font-size:13px;margin:18px 0 12px}
 #sim-drawer .menu-hint {font-size:12px;line-height:1.5}
 @media(max-width:400px){#sim-drawer{padding-inline:11px}#sim-drawer .sim-row,.pit-tabs button{font-size:11px}}
 
 .pit-hint{font-size:12px;line-height:1.45;color:#bacbde}
-#pace-chip{position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:23;background:#050c16d9;border-bottom:2px solid currentColor;border-radius:7px;padding:7px 14px;font:800 12px monospace;letter-spacing:1px;white-space:pre;pointer-events:none}
+#pace-chip{align-self:center;background:#050c16d9;border-bottom:2px solid currentColor;border-radius:7px;padding:7px 14px;font:800 12px monospace;letter-spacing:1px;white-space:pre;pointer-events:none}
+.ld-hud{--hud-accent:var(--race-color,#22e3ff)}
+.ld-warnings-bar{align-items:center}
 .ld-hud-panel{border-top-color:var(--race-color,#85d6ff)}
 #sim-drawer-btn{color:var(--race-color,#fff)}
-@media(max-width:900px){#pace-chip{top:85px;font-size:10px;padding:5px}}
+@media(max-width:900px){#pace-chip{font-size:10px;padding:5px}}
 @media(max-width:560px),(max-height:420px){#pace-chip{display:none}}

@@ -116,6 +116,7 @@
       const trackDef = (LD.CONFIG && LD.CONFIG.tracks[this.circuitIndex]) || { id: 'neon-bay', name: 'Neon Bay', theme: 'night', style: 'mixed', seed: 20260401 };
       this.trackData = LD.Scene3D.Track3D.buildSpline(trackDef);
       this.sceneMgr.setTrack(this.trackData);
+      document.getElementById('sim-drawer').classList.add('hidden');
       this.updateGuide = LD.RacingLine.mount(this.sceneMgr,this.trackData);
       this.world.trackQuery = this.trackData.query;
       this.world.trackLengthM = this.trackData.length;

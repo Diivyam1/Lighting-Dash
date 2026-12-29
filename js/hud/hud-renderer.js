@@ -175,6 +175,8 @@
 
       /* ----- TOP CENTER: Warning lights row ----- */
       const warnBar = el('div', 'ld-warnings-bar', root);
+      const lineHint = document.getElementById('pace-chip');
+      if (lineHint) warnBar.append(lineHint);
       this.refs.warnings = {};
       WARNING_DEFS.forEach((def) => {
         const w = el('span', 'ld-warn-lamp ' + def.cls, warnBar);
