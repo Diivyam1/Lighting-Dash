@@ -89,6 +89,12 @@
     });
     window.LD.simApp = simApp;
 
+    if (new URLSearchParams(location.search).get('demo') === '1') {
+      setTimeout(() => {
+        if (LD.simApp && !LD.simApp.active) LD.simApp.startDemo(0, 6);
+      }, 1200);
+    }
+
     const getSelectedVehicle = () => {
       const card = document.querySelector('#garage-cards .model-card.selected');
       if (card && card.dataset.model) return card.dataset.model;
