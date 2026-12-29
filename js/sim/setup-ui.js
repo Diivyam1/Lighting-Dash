@@ -17,7 +17,9 @@ window.addEventListener('DOMContentLoaded', () => {
     ['stability','Stability assist',0,1,.05,percent,'car'],
     ['aero','Downforce trim',-25,25,1,signed,'car'],
     ['leanRate','Lean response',70,140,5,null,'bike'],
-    ['antiWheelie','Wheelie control',0,100,5,null,'bike']
+    ['antiWheelie','Wheelie control',0,100,5,null,'bike'],
+    ['distance','Chase distance',85,145,5,(v,p)=>((p.camera.chaseDist||6)*v/100).toFixed(1)+' m'],
+    ['fov','Field of view',55,85,1,v=>v+'\u00b0']
   ];
   function change(patch, slot = setups.read(machine()).active, reset = false) {
     const ok = setups.save(machine(),slot,patch,reset);

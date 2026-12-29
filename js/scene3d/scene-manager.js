@@ -21,8 +21,7 @@
       this.environment = null;
       this.envRT = null;
       this.ready = false;
-      this.camPos = { x: 0, y: 4, z: -8 };
-      this.camLook = { x: 0, y: 1, z: 0 };
+      this.boomYaw = null;
       this.cameraMode = CAM.CHASE;
       this.identity = null;
       this.baseExposure = 1.12;
@@ -325,6 +324,7 @@
 
     setCameraMode(mode) {
       this.cameraMode = mode;
+      this.boomYaw = null;
       if (this.camera) {
         const fovBase = this.identity && this.identity.cameraFov ? this.identity.cameraFov : 0;
         this.camera.fov = mode === CAM.COCKPIT ? 74 : (mode === CAM.HOOD ? 76 : (mode === CAM.CINEMATIC ? 58 : (66 + fovBase)));
@@ -373,29 +373,25 @@
         this.camera.position.set(cx, cy, cz);
         this.camera.lookAt(lx, baseGroundY + 0.6, lz);
       } else {
-        const dist = p.camera.chaseDist || 6.0;
-        const h = p.camera.chaseHeight || 2.3;
-        const targetX = pose.x - sinY * dist;
-        const targetY = baseGroundY + h;
-        const targetZ = pose.z - cosY * dist;
-        const lookX = pose.x + sinY * 8;
-        const lookY = baseGroundY + (entity.isBike ? 1.0 : 0.9);
-        const lookZ = pose.z + cosY * 8;
-        const blend = Math.min(1, dt * 8.5);
-        if (Math.hypot(targetX-this.camPos.x,targetZ-this.camPos.z)>65) {
-          this.camPos={x:targetX,y:targetY,z:targetZ};
-          this.camLook={x:lookX,y:lookY,z:lookZ};
+        // Smooth the boom direction, never the vehicle's translation. Otherwise
+        // the car recedes by an extra 10 m at speed and clips the lens in reverse.
+        const pace=Math.min(1,(entity.dyn?.speedMs||0)/86);
+        const dist=(p.camera.chaseDist||6) + pace*.85;
+        const h=(p.camera.chaseHeight||2.3) + pace*.28;
+        const damp=-Math.expm1(-dt*9);
+        if(this.boomYaw==null)this.boomYaw=pose.yaw;
+        const delta=pose.yaw-this.boomYaw;
+        this.boomYaw=pose.yaw-Math.atan2(Math.sin(delta),Math.cos(delta))*(1-damp);
+        const grade=-(entity.roadPitch||0);
+        const desiredFov=(p.camera.chaseFov||66)+pace*5;
+        if(Math.abs(this.camera.fov-desiredFov)>.02) {
+          this.camera.fov+=(desiredFov-this.camera.fov)*damp;
+          this.camera.updateProjectionMatrix();
         }
-        this.camPos.x += (targetX - this.camPos.x) * blend;
-        this.camPos.y += (targetY - this.camPos.y) * blend;
-        this.camPos.z += (targetZ - this.camPos.z) * blend;
-
-        this.camLook.x += (lookX - this.camLook.x) * Math.min(1, dt * 14);
-        this.camLook.y += (lookY - this.camLook.y) * Math.min(1, dt * 14);
-        this.camLook.z += (lookZ - this.camLook.z) * Math.min(1, dt * 14);
-
-        this.camera.position.set(this.camPos.x + sx, this.camPos.y + sy, this.camPos.z + sz);
-        this.camera.lookAt(this.camLook.x, this.camLook.y, this.camLook.z);
+        this.camera.position.set(pose.x-Math.sin(this.boomYaw)*dist+sx,
+          baseGroundY+h-dist*grade+sy,pose.z-Math.cos(this.boomYaw)*dist+sz);
+        const look=7+pace*4;
+        this.camera.lookAt(pose.x+sinY*look,baseGroundY+(entity.isBike?1:.9)+grade*look,pose.z+cosY*look);
       }
 
       /* Keep the shadow-casting sun frustum centred on the player for crisp shadows. */

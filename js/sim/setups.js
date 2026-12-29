@@ -5,11 +5,11 @@
   const ranges = {
     steerSensitivity:[.5,1.8], steerDeadzone:[0,.25], throttleRamp:[3,12],
     brakePower:[75,120], bias:[-8,8], stability:[0,1], aero:[-25,25],
-    leanRate:[70,140], antiWheelie:[0,100]
+    leanRate:[70,140], antiWheelie:[0,100], distance:[85,145], fov:[55,85]
   };
   const presets = [
     {steerSensitivity:1,steerDeadzone:.06,throttleRamp:6,brakePower:100,bias:0,
-     stability:.75,aero:0,leanRate:100,antiWheelie:35,manualTransmission:false,absEnabled:true,tcEnabled:true},
+     stability:.75,aero:0,leanRate:100,antiWheelie:35,distance:100,fov:66,manualTransmission:false,absEnabled:true,tcEnabled:true},
     {steerSensitivity:1.3,throttleRamp:10,brakePower:108,bias:-2,stability:.5,aero:16,leanRate:120,antiWheelie:22},
     {steerSensitivity:.75,throttleRamp:4,brakePower:89,bias:3,stability:1,aero:24,leanRate:90,antiWheelie:65}
   ];
@@ -47,6 +47,8 @@
   }
   function tune(base, settings) {
     const p = structuredClone(base);
+    p.camera.chaseDist = (p.camera.chaseDist || 6) * settings.distance/100;
+    p.camera.chaseFov = settings.fov;
     p.brakes.maxForce *= settings.brakePower / 100;
     p.brakes.biasFront = Math.max(.4,Math.min(.9,p.brakes.biasFront + settings.bias / 100));
     if (p.bike) {
