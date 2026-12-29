@@ -91,30 +91,6 @@
     return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
   }
 
-  function makeWindowTexture(THREE, litColor) {
-    try {
-      const cv = document.createElement('canvas');
-      cv.width = 64; cv.height = 128;
-      const ctx = cv.getContext('2d');
-      ctx.fillStyle = '#0a0920';
-      ctx.fillRect(0, 0, 64, 128);
-      const rnd = rand(4242);
-      for (let y = 6; y < 122; y += 12) {
-        for (let x = 6; x < 58; x += 12) {
-          const on = rnd() > 0.42;
-          ctx.fillStyle = on ? litColor : '#151233';
-          ctx.globalAlpha = on ? (0.55 + rnd() * 0.45) : 0.8;
-          ctx.fillRect(x, y, 7, 8);
-        }
-      }
-      ctx.globalAlpha = 1;
-      const tex = new THREE.CanvasTexture(cv);
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    } catch (e) { return null; }
-  }
-
   function makeSkyTexture(THREE, id) {
     try {
       const cv = document.createElement('canvas');
@@ -132,6 +108,17 @@
       rg.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = rg;
       ctx.fillRect(0, 0, 256, 128);
+      // Place hard highlights at the horizon for gloss and clearcoat reflections.
+      const sample=rand(83);
+      ctx.fillStyle='#182535';
+      ctx.fillRect(0,66,256,62);
+      for(let x=0;x<256;x+=5) {
+        const height=sample()*(id.props.city?17:5);
+        ctx.fillStyle='#202938';
+        ctx.fillRect(x,66-height,5,height);
+        ctx.fillStyle=sample()>.42?'#dbecff':'#ffd598';
+        ctx.fillRect(x,64-height,3,1);
+      }
       const tex = new THREE.CanvasTexture(cv);
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -226,34 +213,7 @@
         } catch (e) { /* optional */ }
       }
 
-      /* ---------- City buildings + neon signs ---------- */
-      if (identity.props.city && n) {
-        const winTex = makeWindowTexture(THREE, identity.props.neon ? '#ff7ad9' : '#ffd166');
-        const step = Math.max(6, Math.round(9 / density));
-        for (let i = 2; i < n; i += step) {
-          const sp = samples[i];
-          for (let side = -1; side <= 1; side += 2) {
-            if (rnd() < 0.25) continue;
-            const w = 5 + rnd() * 7, d = 5 + rnd() * 7, h = 10 + rnd() * 34;
-            const off = bhw + 8 + rnd() * 14;
-            const x = sp.x + sp.nx * side * off;
-            const z = sp.z + sp.nz * side * off;
-            const color = rnd() > 0.5 ? '#0c0a24' : '#161033';
-            const mesh = addBox(w, h, d, color, x, sp.y + h * 0.5 - 0.4, z, {
-              roughness: 0.62, metalness: 0.25, emissive: identity.props.neon ? '#2a0f4a' : '#101a2a',
-              emissiveIntensity: 0.35, map: winTex, emissiveMap: winTex
-            });
-            if (mesh.material.emissiveMap) mesh.material.emissive = new THREE.Color('#ffffff'), mesh.material.emissiveIntensity = 0.55;
-            if (identity.props.neon && rnd() > 0.45) {
-              const signColor = rnd() > 0.5 ? '#ff2e88' : '#22e3ff';
-              const sign = addBox(0.2, 1.2 + rnd() * 2.2, 3 + rnd() * 3, signColor, x - sp.nx * side * (w * 0.55), sp.y + 5 + rnd() * 9, z - sp.nz * side * (d * 0.55), {
-                roughness: 0.3, metalness: 0.2, emissive: signColor, emissiveIntensity: 2.2
-              });
-              sign.userData.neon = true;
-            }
-          }
-        }
-      }
+      if(n) LD.Scene3D.scenery(THREE,env,rnd,density,quality.shadows);
 
       /* ---------- Grandstands, spectators and pit lane around the start ---------- */
       if (n && (identity.props.grandstand || identity.props.pit)) {
@@ -318,31 +278,6 @@
           const pz = sp.z + sp.nz * off;
           addBox(6, 4.4, 26, '#1a2238', px, sp.y + 2.0, pz, { rotY: yaw, roughness: 0.55, metalness: 0.25 });
           addBox(0.4, 0.5, 22, '#22e3ff', px - sp.nx * 3.2, sp.y + 4.1, pz - sp.nz * 3.2, { rotY: yaw, emissive: '#22e3ff', emissiveIntensity: 1.8 });
-        }
-      }
-
-      /* ---------- Trees ---------- */
-      if (identity.props.trees && n) {
-        const step = Math.max(5, Math.round(8 / density));
-        const trunkMat = new THREE.MeshStandardMaterial({ color: '#4a3423', roughness: 0.9 });
-        const leafColor = identity.id === 'glacier-pass' ? '#2f5f6f' : (identity.id === 'aurora-coast' ? '#1f5c46' : '#2c4a2a');
-        const leafMat = new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.85 });
-        for (let i = 3; i < n; i += step) {
-          const sp = samples[i];
-          for (let side = -1; side <= 1; side += 2) {
-            if (rnd() < 0.3) continue;
-            const off = bhw + 4 + rnd() * 16;
-            const x = sp.x + sp.nx * side * off;
-            const z = sp.z + sp.nz * side * off;
-            const h = 3.4 + rnd() * 3.6;
-            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, h * 0.45, 5), trunkMat);
-            trunk.position.set(x, sp.y + h * 0.22, z);
-            group.add(trunk);
-            const crown = new THREE.Mesh(new THREE.ConeGeometry(1.1 + rnd() * 0.9, h * 0.85, 6), leafMat);
-            crown.position.set(x, sp.y + h * 0.72, z);
-            crown.castShadow = !!quality.shadows && density > 0.6;
-            group.add(crown);
-          }
         }
       }
 
@@ -489,6 +424,7 @@
         const c = cameraPos || { x: 0, y: 0, z: 0 };
         atmosphere?.(dt,c,motion);
         env.lighting?.value.set(1-(env.daylight??1),identity.wetness);
+        if (env.windows) for (const m of env.windows) m.emissiveIntensity=1.25-(env.daylight??1)*1.09;
         const w = env.weather;
         if (!w) return;
         if (w.kind === 'rain') {

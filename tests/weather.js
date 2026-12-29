@@ -5,6 +5,7 @@ const settings={'sim-weather':{value:'local'},'sim-time':{value:'cycle'},'sim-fl
 global.document={getElementById:id=>settings[id]};
 global.matchMedia=()=>({matches:false});
 require('../js/scene3d/weather.js');
+require('../js/scene3d/scenery.js');
 require('../js/scene3d/environment.js');
 (async()=>{
 const T=await import('../vendor/three.module.js');
@@ -19,6 +20,8 @@ for(const def of LD.CONFIG.tracks){
   for(let i=0;i<120;i++)env.update(.05,m.camera.position,{field:[]});
   assert(Number.isFinite(m.sun.intensity) && Number.isFinite(m.sun.position.y));
   assert.equal(m.ground.visible,def.id!=='aurora-coast');
+  const landmark=env.identity.props.city?'Glass offices 0':'Escarpments';
+  assert(env.group.getObjectByName(landmark)?.count>0,landmark);
   assert(m.trackGroup.getObjectByName('Asphalt').material.map);
   if(preset==='storm'){
     assert.equal(env.weather.kind,'rain');
