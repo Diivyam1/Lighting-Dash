@@ -119,11 +119,17 @@
      * generating roll torque that drops the bike into the turn, then steers into it.
      */
     const speedStabilize = clamp(speedAbs / 12, 0.15, 1.0);
-    const targetLean = steerInput * maxLeanRad * speedStabilize;
+    // Reserve some of the available grip for the driven rear tyre or braking.
+    const load = Math.max(controls.throttle || 0, controls.brake || 0);
+    const safeLean = Math.atan(vehicle.tire.peakMu * (controls.grip ?? 1) * (.97 - .18*load));
+    const leanCap = controls.player && controls.tcEnabled!==false ? Math.min(maxLeanRad,safeLean) : maxLeanRad;
+    const targetLean = steerInput * leanCap * speedStabilize;
     const leanError = targetLean - motoState.leanRad;
     /* Countersteer spike proportional to lean rate demand */
     motoState.countersteerTorque = leanError * bikeCfg.countersteerGain;
-    const omegaLean = bikeCfg.leanRate * (0.75 + 0.35 * speedStabilize);
+    const recovering = Math.abs(targetLean) < Math.abs(motoState.leanRad);
+    const response = controls.player ? (recovering ? 1.8 : 1.2) : 1;
+    const omegaLean = response * bikeCfg.leanRate * (0.75 + 0.35 * speedStabilize);
     const leanAccel = (leanError * omegaLean * omegaLean) - (motoState.leanRate * omegaLean * 1.72);
     motoState.leanRate += leanAccel * dt;
     motoState.leanRad = clamp(motoState.leanRad + motoState.leanRate * dt, -maxLeanRad * 1.06, maxLeanRad * 1.06);
@@ -281,7 +287,9 @@
     if (controls.player) {
       // Blend bar steering into lean steering without snapping at walking pace.
       const low = Math.tan(steerInput * .42) * vFwd / vehicle.wheelbase;
-      const high = Math.tan(motoState.leanRad) * C.GRAVITY / Math.max(speedAbs, 6);
+      const slip = Math.atan2(vLat, Math.max(vFwd, 6));
+      const high = Math.tan(motoState.leanRad) * C.GRAVITY / Math.max(speedAbs, 6)
+        + clamp(slip, -.24, .24) * 1.6;
       const blend = clamp((speedAbs - 2) / 5, 0, 1);
       body.yawRate += (low + (high-low)*blend - body.yawRate) * -Math.expm1(-dt*10);
     } else if (speedAbs > 2.2) {

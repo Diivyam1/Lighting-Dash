@@ -268,15 +268,17 @@
       if (absEnabled && brakeMul > 0.25 && !handbrakeOn && slipRatio < -0.24 && Math.abs(vWheelLong) > 2.5) {
         absTriggered = true;
         slipRatio = -0.16;
-        reqLong *= 0.68;
+        if (controls.player) reqLong = Math.max(reqLong, -maxGrip * (controls.grip ?? 1) * .9);
+        else reqLong *= .68;
       }
 
       /* TC: cut throttle drive if wheelspin slip threshold exceeded */
       if (tcEnabled && driveF > 0 && slipRatio > 0.22 && Math.abs(vWheelLong) > 0.5) {
         tcTriggered = true;
         slipRatio = 0.14;
-        driveF *= 0.58;
-        reqLong = driveF;
+        // Cap force progressively without cancelling the brake pedal.
+        if (controls.player) reqLong = Math.min(reqLong, maxGrip * (controls.grip ?? 1) * .89);
+        else reqLong = driveF * .58;
       }
 
       const thermalMul = carState.tireSimActive
@@ -307,7 +309,9 @@
       w.slipAngle = slipAngle;
       w.locked = forces.locked || (handbrakeOn && !w.isFront && Math.abs(vWheelLong) > 1.0);
       w.spinning = forces.spinning;
-      w.skidIntensity = clamp(Math.max(0, forces.utilization - 0.72) / 0.28 + (w.locked ? 0.6 : 0), 0, 1);
+      // Utilisation peaks even on clean launches. Leave rubber only on sliding tyres.
+      const sliding = Math.max(Math.abs(slipAngle)*1.6,Math.abs(slipRatio));
+      w.skidIntensity = speedAbs < 2 ? 0 : clamp((sliding-.17)*4 + (w.locked ? .6 : 0),0,1);
 
       /* Update tire temperature & wear from real slip work */
       if (carState.tireSimActive) {
