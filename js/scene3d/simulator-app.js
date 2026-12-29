@@ -393,11 +393,13 @@
         const sinY = Math.sin(pose.yaw), cosY = Math.cos(pose.yaw);
         for (let i = 0; i < entity.dyn.wheels.length; i++) {
           const w = entity.dyn.wheels[i];
+          const key=entity.id+'-'+w.id;
           if (w.skidIntensity > 0.35 && w.grounded) {
             const wx = pose.x + cosY * w.localX + sinY * w.localZ;
             const wz = pose.z - sinY * w.localX + cosY * w.localZ;
-            this.effects.emitSkidMark(entity.id + '-' + w.id, wx, n.y + 0.03, wz, pose.yaw, w.skidIntensity);
-          }
+            const ground=this.trackData.findNearest(wx,wz,n.index);
+            this.effects.emitSkidMark(key,wx,ground.y+.009,wz,pose.yaw,w.skidIntensity);
+          } else this.effects.emitSkidMark(key,0,0,0,0,0);
         }
       }
     }

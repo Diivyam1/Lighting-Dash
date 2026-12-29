@@ -103,6 +103,14 @@ console.log('240 dry/wet vehicle and track pairs passed, including the finish-li
 
 (async()=>{
   const T=await import('../vendor/three.module.js');
+  require('../js/damage/effects');
+  const fx=new LD.Damage.EffectsSystem({THREE:T,scene:new T.Scene()});
+  assert(!fx.emitSkidMark('FL',0,0,0,0,1));
+  assert(fx.emitSkidMark('FL',.5,.1,.5,0,1));
+  const skid=fx.skids[0].mesh;
+  assert(skid.material.map && skid.rotation.x<0 && skid.position.x===.25);
+  fx.emitSkidMark('FL',0,0,0,0,0);
+  assert(!fx.emitSkidMark('FL',1,.1,1,0,1));
   const chip={style:{}};
   global.document={getElementById:()=>chip,documentElement:{style:{setProperty(){}}}};
   const mgr=Object.assign(Object.create(LD.Scene3D.SceneManager.prototype),{

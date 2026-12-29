@@ -67,7 +67,7 @@
         sparkGeo = new T.BoxGeometry(0.04, 0.04, 0.55);
         smokeGeo = new T.PlaneGeometry(1.0, 1.0);
         debrisGeo = new T.BoxGeometry(0.16, 0.07, 0.22);
-        skidGeo = new T.PlaneGeometry(0.24, 0.72);
+        skidGeo = new T.PlaneGeometry(0.26, 1);
         skidGeo.rotateX(-Math.PI * 0.5);
       }
 
@@ -121,11 +121,22 @@
         });
       }
 
+      let rubber;
+      if (canRender) {
+        const pixels=new Uint8Array(64*4).fill(255);
+        for(let i=0;i<64;i++) {
+          const edge=Math.min(1,i/7,(63-i)/7);
+          pixels[4*i+3]=Math.round(225*edge*(i%13<2?.52:1));
+        }
+        rubber=new T.DataTexture(pixels,64,1);
+        rubber.magFilter=rubber.minFilter=T.LinearFilter;
+        rubber.needsUpdate=true;
+      }
       for (let i = 0; i < this.maxSkids; i++) {
         let mesh = null;
         if (canRender) {
           const mat = new T.MeshBasicMaterial({
-            color: 0x111111,
+            color: 0x111111, map: rubber,
             transparent: true,
             opacity: 0,
             depthWrite: false
@@ -296,23 +307,23 @@
       }
 
       const prev = this._lastSkidPos.get(key);
-      if (prev) {
-        const dist = Math.hypot(x - prev.x, z - prev.z);
-        if (dist < 0.42) return false;
-      }
-      this._lastSkidPos.set(key, { x: x, z: z });
+      const dist = prev ? Math.hypot(x-prev.x,z-prev.z) : 0;
+      if (prev && dist<.54) return false;
+      this._lastSkidPos.set(key,{x,y,z});
+      if (!prev || dist>2.6) return false;
 
       const s = this.skids[this._skidCursor];
       this._skidCursor = (this._skidCursor + 1) % this.maxSkids;
       s.active = true;
       s.maxLife = 14.0;
       s.life = s.maxLife;
-      s.opacity = 0.28 + intensity * 0.42;
+      s.opacity = 0.14 + intensity * 0.34;
 
       if (s.mesh) {
         s.mesh.visible = true;
-        s.mesh.position.set(x, y + 0.025, z);
-        s.mesh.rotation.y = safeNum(yaw, 0);
+        s.mesh.position.set((x+prev.x)/2,(y+prev.y)/2+.012,(z+prev.z)/2);
+        s.mesh.rotation.set(-Math.atan2(y-prev.y,dist),Math.atan2(x-prev.x,z-prev.z),0,'YXZ');
+        s.mesh.scale.z=Math.hypot(dist,y-prev.y)+.01;
         s.mesh.material.opacity = s.opacity;
       }
       return true;
