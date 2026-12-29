@@ -1,0 +1,157 @@
+/* Lighting Dash — planar reflections for wet surfaces.
+ *
+ * Renders the scene into a small render target from a camera mirrored across
+ * the road plane, then feeds that texture to the wet-road overlay shader. The
+ * pass is skipped on low settings and hidden whenever the surface is dry.
+ */
+(function () {
+  'use strict';
+
+  window.LD = window.LD || {};
+  LD.Scene3D = LD.Scene3D || {};
+
+  class PlanarReflection {
+    constructor(sceneMgr) {
+      this.sceneMgr = sceneMgr;
+      this.renderer = sceneMgr.renderer;
+      this.scene = sceneMgr.scene;
+      this.camera = sceneMgr.camera;
+      this.T = sceneMgr.THREE;
+      this.target = null;
+      this.virtualCamera = this.camera ? this.camera.clone() : null;
+      this.overlay = null;
+      this.road = null;
+      this.apron = null;
+      this.enabled = false;
+      this.wetness = 0;
+      this.tint = new this.T.Color(0xffffff);
+      this.hidden = [];
+      this._vp = new this.T.Matrix4();
+      this._dir = new this.T.Vector3();
+      this._mirrored = new this.T.Vector3();
+      this._planeY = 0;
+      this._allocate();
+    }
+
+    _allocate() {
+      if (!this.T || !this.renderer) return;
+      const w = Math.max(256, Math.min(1024, Math.floor(window.innerWidth * 0.6)));
+      const h = Math.max(144, Math.min(576, Math.floor(window.innerHeight * 0.6)));
+      const options = {
+        minFilter: this.T.LinearFilter,
+        magFilter: this.T.LinearFilter,
+        format: this.T.RGBAFormat,
+        type: this.T.HalfFloatType,
+        depthBuffer: true,
+        stencilBuffer: false
+      };
+      try {
+        this.target = new this.T.WebGLRenderTarget(w, h, options);
+      } catch (e) {
+        this.target = new this.T.WebGLRenderTarget(w, h, Object.assign({}, options, { type: this.T.UnsignedByteType }));
+      }
+      this.target.texture.wrapS = this.target.texture.wrapT = this.T.ClampToEdgeWrapping;
+      this.target.texture.minFilter = this.T.LinearFilter;
+      this.target.texture.magFilter = this.T.LinearFilter;
+      this.target.texture.needsUpdate = true;
+    }
+
+    resize() {
+      if (!this.target) return;
+      const w = Math.max(256, Math.min(1024, Math.floor(window.innerWidth * 0.6)));
+      const h = Math.max(144, Math.min(576, Math.floor(window.innerHeight * 0.6)));
+      this.target.setSize(w, h);
+    }
+
+    setOverlay(trackGroup) {
+      const find = (name) => trackGroup && trackGroup.getObjectByName ? trackGroup.getObjectByName(name) : null;
+      this.overlay = find('WetSheen');
+      this.road = find('Asphalt');
+      this.apron = find('Apron');
+      if (this.overlay && this.overlay.material && this.overlay.material.uniforms) {
+        this.overlay.material.uniforms.tReflection.value = this.target ? this.target.texture : null;
+        this.overlay.material.uniforms.uReflectionVP.value.copy(this._vp);
+      }
+    }
+
+    setWetness(value) {
+      this.wetness = Math.max(0, Math.min(1, Number(value) || 0));
+      this._syncOverlay();
+    }
+
+    setEnabled(value) {
+      this.enabled = !!value;
+      this._syncOverlay();
+    }
+
+    _syncOverlay() {
+      if (this.overlay) this.overlay.visible = this.enabled && this.wetness > 0.02;
+    }
+
+    _updateCamera() {
+      const cam = this.camera;
+      const track = this.sceneMgr.trackData;
+      let roadY = 0;
+      if (track && track.findNearest) {
+        const nearest = track.findNearest(cam.position.x, cam.position.z);
+        roadY = nearest.y;
+      }
+      this._planeY = roadY + 0.06;
+      this._mirrored.copy(cam.position);
+      this._mirrored.y = 2 * this._planeY - cam.position.y;
+      this.camera.getWorldDirection(this._dir);
+      this._dir.y = -this._dir.y;
+      const target = this._mirrored.clone().addScaledVector(this._dir, 10);
+      this.virtualCamera.position.copy(this._mirrored);
+      this.virtualCamera.up.set(0, -1, 0);
+      this.virtualCamera.lookAt(target);
+      this.virtualCamera.fov = cam.fov;
+      this.virtualCamera.near = cam.near;
+      this.virtualCamera.far = cam.far;
+      this.virtualCamera.aspect = cam.aspect;
+      this.virtualCamera.updateProjectionMatrix();
+      this.virtualCamera.updateMatrixWorld();
+      this._vp.multiplyMatrices(this.virtualCamera.projectionMatrix, this.virtualCamera.matrixWorldInverse);
+      if (this.overlay && this.overlay.material && this.overlay.material.uniforms) {
+        this.overlay.material.uniforms.uReflectionVP.value.copy(this._vp);
+      }
+    }
+
+    render() {
+      if (!this.enabled || !this.target || !this.sceneMgr.ready) return;
+      const q = this.sceneMgr.quality;
+      if (!q || q.id === 'low' || q.reflections === false || (q.effects || 0) <= 0) return;
+      this._updateCamera();
+      const hidden = [];
+      const hide = (obj) => {
+        if (obj && obj.visible) {
+          hidden.push([obj, true]);
+          obj.visible = false;
+        }
+      };
+      hide(this.overlay);
+      hide(this.road);
+      hide(this.apron);
+      hide(this.sceneMgr.ground);
+      try {
+        this.renderer.setRenderTarget(this.target);
+        this.renderer.clear();
+        this.renderer.render(this.scene, this.virtualCamera);
+      } catch (e) {
+        this.enabled = false;
+      } finally {
+        for (const pair of hidden) pair[0].visible = pair[1];
+        this.renderer.setRenderTarget(null);
+      }
+    }
+
+    dispose() {
+      if (this.target) {
+        this.target.dispose();
+        this.target = null;
+      }
+    }
+  }
+
+  LD.Scene3D.PlanarReflection = PlanarReflection;
+})();
