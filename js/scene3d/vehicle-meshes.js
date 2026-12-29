@@ -15,25 +15,58 @@
     return new Float32Array(mesh.geometry.attributes.position.array);
   }
 
+  function addWheelHardware(THREE, pivot, radius, width) {
+    /* Brake discs and calipers stay on the axle, so they do not spin or steer. */
+    const discMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.36, metalness: 0.9 });
+    const caliperMat = new THREE.MeshStandardMaterial({ color: 0xb8452f, roughness: 0.42, metalness: 0.55 });
+    const discGeo = new THREE.CylinderGeometry(radius * 0.54, radius * 0.54, width * 0.22, 20);
+    const caliperGeo = new THREE.BoxGeometry(width * 0.24, radius * 0.26, radius * 0.36);
+    for (const side of [-1, 1]) {
+      const disc = new THREE.Mesh(discGeo, discMat);
+      disc.rotation.z = Math.PI / 2;
+      disc.position.x = side * (width * 0.5 + 0.012);
+      pivot.add(disc);
+      const caliper = new THREE.Mesh(caliperGeo, caliperMat);
+      caliper.position.set(side * (width * 0.5 + 0.1), radius * 0.02, radius * 0.3);
+      pivot.add(caliper);
+    }
+  }
+
   function makeWheel(THREE, radius, width, tireColor, rimColor) {
     const pivot = new THREE.Group();
     const spin = new THREE.Group();
+    const tireMat = new THREE.MeshStandardMaterial({ color: tireColor || '#111827', roughness: 0.92, metalness: 0.02 });
     const tire = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius, radius, width, 24),
-      new THREE.MeshStandardMaterial({ color: tireColor || '#111827', roughness: 0.9, metalness: 0.05 })
+      new THREE.CylinderGeometry(radius, radius, width, 32),
+      tireMat
     );
     tire.rotation.z = Math.PI / 2;
+    const rimMat = new THREE.MeshPhysicalMaterial({
+      color: rimColor || '#cbd5e1', roughness: 0.18, metalness: 0.9,
+      clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.25
+    });
     const rim = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, width + 0.02, 16),
-      new THREE.MeshPhysicalMaterial({ color: rimColor || '#cbd5e1', roughness: 0.25, metalness: 0.85, clearcoat: 0.6, clearcoatRoughness: 0.1 })
+      new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, width + 0.02, 24),
+      rimMat
     );
     rim.rotation.z = Math.PI / 2;
+    const spokeMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.35, metalness: 0.7 });
     const spoke = new THREE.Mesh(
       new THREE.BoxGeometry(width + 0.04, radius * 1.1, radius * 0.14),
-      new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.35, metalness: 0.7 })
+      spokeMat
     );
-    spin.add(tire, rim, spoke);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.16, radius * 0.16, width + 0.05, 16), rimMat);
+    hub.rotation.z = Math.PI / 2;
+    const lugRing = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.42, 0.018, 6, 28), rimMat);
+    lugRing.rotation.y = Math.PI / 2;
+    spin.add(tire, rim, spoke, hub, lugRing);
     pivot.add(spin);
+    addWheelHardware(THREE, pivot, radius, width);
+
+    const tread = new THREE.Mesh(new THREE.TorusGeometry(radius * 1.002, 0.018, 6, 40), tireMat);
+    tread.rotation.y = Math.PI / 2;
+    spin.add(tread);
+
     return { pivot: pivot, spin: spin };
   }
 
@@ -42,12 +75,12 @@
     const bodyGroup = new THREE.Group();
     root.add(bodyGroup);
 
-    const bodyMat = new THREE.MeshPhysicalMaterial({ color: profile.colors.body, roughness: 0.22, metalness: 0.7, clearcoat: 1.0, clearcoatRoughness: 0.05, reflectivity: 0.9 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: profile.colors.dark, roughness: 0.5, metalness: 0.4 });
-    const accentMat = new THREE.MeshStandardMaterial({ color: profile.colors.accent, roughness: 0.3, metalness: 0.6 });
-    const glassMat = new THREE.MeshPhysicalMaterial({ color: '#0f172a', roughness: 0.05, metalness: 0.9, transparent: true, opacity: 0.6, transmission: 0.6, thickness: 0.5, clearcoat: 1.0 });
-    const headMat = new THREE.MeshStandardMaterial({ color: '#fef9c3', emissive: '#fef08a', emissiveIntensity: 1.6 });
-    const tailMat = new THREE.MeshStandardMaterial({ color: '#dc2626', emissive: '#ef4444', emissiveIntensity: 1.0 });
+    const bodyMat = new THREE.MeshPhysicalMaterial({ color: profile.colors.body, roughness: 0.18, metalness: 0.78, clearcoat: 1.0, clearcoatRoughness: 0.035, reflectivity: 1.0, envMapIntensity: 1.35 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: profile.colors.dark, roughness: 0.46, metalness: 0.45 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: profile.colors.accent, roughness: 0.24, metalness: 0.68 });
+    const glassMat = new THREE.MeshPhysicalMaterial({ color: '#0b1626', roughness: 0.035, metalness: 0.1, transparent: true, opacity: 0.72, transmission: 0.78, thickness: 0.45, ior: 1.52, clearcoat: 1.0, clearcoatRoughness: 0.03, side: THREE.DoubleSide, envMapIntensity: 1.4 });
+    const headMat = new THREE.MeshStandardMaterial({ color: '#fef9c3', emissive: '#fff3b0', emissiveIntensity: 2.2 });
+    const tailMat = new THREE.MeshStandardMaterial({ color: '#dc2626', emissive: '#ff3b30', emissiveIntensity: 1.6 });
 
     const W = profile.width, H = profile.height, L = profile.length;
     const wheelR = profile.wheelRadius;
@@ -117,12 +150,48 @@
 
       const cabinLen = isHatch ? L * 0.54 : (isSuper ? L * 0.42 : L * 0.46);
       const cabinZ = isHatch ? -L * 0.08 : (isSuper ? 0.06 : -0.10);
-      const cabin = new THREE.Mesh(new THREE.BoxGeometry(W * 0.80, cabinH, cabinLen), darkMat);
-      cabin.position.set(0, chassisY + lowH + cabinH * 0.42, cabinZ);
+
+      const cabinFloor = new THREE.Mesh(new THREE.BoxGeometry(W * 0.78, 0.06, cabinLen * 0.92), darkMat);
+      cabinFloor.position.set(0, chassisY + lowH + cabinH * 0.06, cabinZ);
+      const cabinRoof = new THREE.Mesh(new THREE.BoxGeometry(W * 0.78, 0.06, cabinLen * 0.92), darkMat);
+      cabinRoof.position.set(0, chassisY + lowH + cabinH * 0.94, cabinZ);
+      const pillarGeo = new THREE.BoxGeometry(0.045, cabinH * 0.9, cabinLen * 0.055);
+      const pillars = [];
+      for (const side of [-1, 1]) {
+        for (const front of [-1, 1]) {
+          const pillar = new THREE.Mesh(pillarGeo, darkMat);
+          pillar.position.set(side * W * 0.39, chassisY + lowH + cabinH * 0.48, cabinZ + front * cabinLen * 0.45);
+          pillars.push(pillar);
+        }
+      }
 
       windshield = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.72, cabinH * 0.95), glassMat.clone());
       windshield.position.set(0, chassisY + lowH + cabinH * 0.44, cabinZ + cabinLen * 0.51);
       windshield.rotation.x = -0.35;
+      const rearGlass = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.72, cabinH * 0.92), glassMat.clone());
+      rearGlass.position.set(0, chassisY + lowH + cabinH * 0.44, cabinZ - cabinLen * 0.51);
+      rearGlass.rotation.x = 0.35;
+      const sideGlassGeo = new THREE.PlaneGeometry(cabinLen * 0.76, cabinH * 0.82);
+      const sideGlassL = new THREE.Mesh(sideGlassGeo, glassMat.clone());
+      sideGlassL.position.set(-W * 0.395, chassisY + lowH + cabinH * 0.46, cabinZ);
+      sideGlassL.rotation.y = Math.PI / 2;
+      const sideGlassR = sideGlassL.clone();
+      sideGlassR.position.x = W * 0.395;
+      sideGlassR.rotation.y = -Math.PI / 2;
+
+      const leatherMat = new THREE.MeshStandardMaterial({ color: '#2a211b', roughness: 0.56, metalness: 0.12 });
+      const seatMat = new THREE.MeshStandardMaterial({ color: '#1b2029', roughness: 0.62, metalness: 0.1 });
+      const dashboard = new THREE.Mesh(new THREE.BoxGeometry(W * 0.52, 0.18, 0.26), leatherMat);
+      dashboard.position.set(0, chassisY + lowH + cabinH * 0.20, cabinZ + cabinLen * 0.38);
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 8, 24), new THREE.MeshStandardMaterial({ color: '#11151c', roughness: 0.35, metalness: 0.7 }));
+      wheel.position.set(0, chassisY + lowH + cabinH * 0.48, cabinZ + cabinLen * 0.30);
+      const seatGeo = new THREE.BoxGeometry(W * 0.18, cabinH * 0.42, 0.34);
+      const seatL = new THREE.Mesh(seatGeo, seatMat);
+      seatL.position.set(-W * 0.18, chassisY + lowH + cabinH * 0.28, cabinZ - cabinLen * 0.10);
+      const seatR = seatL.clone();
+      seatR.position.x = W * 0.18;
+      const console = new THREE.Mesh(new THREE.BoxGeometry(W * 0.44, 0.12, 0.5), seatMat);
+      console.position.set(0, chassisY + lowH + cabinH * 0.16, cabinZ + cabinLen * 0.18);
 
       const spoiler = new THREE.Mesh(new THREE.BoxGeometry(W * 0.86, 0.07, 0.28), accentMat);
       spoiler.position.set(0, chassisY + lowH + (profile.style === 'rally' ? cabinH + 0.08 : 0.28), -L * 0.42);
@@ -136,7 +205,9 @@
       lights.taillightL = new THREE.Mesh(tlGeo, tailMat.clone()); lights.taillightL.position.set(-W * 0.32, chassisY + lowH * 0.68, -L * 0.48);
       lights.taillightR = new THREE.Mesh(tlGeo, tailMat.clone()); lights.taillightR.position.set(W * 0.32, chassisY + lowH * 0.68, -L * 0.48);
 
-      bodyGroup.add(chassis, frontBumper, rearBumper, cabin, windshield, lights.headlightL, lights.headlightR, lights.taillightL, lights.taillightR);
+      bodyGroup.add(chassis, frontBumper, rearBumper, cabinFloor, cabinRoof, ...pillars,
+        windshield, rearGlass, sideGlassL, sideGlassR, dashboard, wheel, seatL, seatR, console,
+        lights.headlightL, lights.headlightR, lights.taillightL, lights.taillightR);
       if (hasSpoiler) {
         bodyGroup.add(spoiler);
         detachable.spoiler = spoiler;
@@ -184,7 +255,7 @@
     const bodyGroup = new THREE.Group();
     root.add(bodyGroup);
 
-    const bodyMat = new THREE.MeshStandardMaterial({ color: profile.colors.body, roughness: 0.24, metalness: 0.58 });
+    const bodyMat = new THREE.MeshPhysicalMaterial({ color: profile.colors.body, roughness: 0.2, metalness: 0.72, clearcoat: 1.0, clearcoatRoughness: 0.05, reflectivity: 1.0, envMapIntensity: 1.3 });
     const darkMat = new THREE.MeshStandardMaterial({ color: profile.colors.dark, roughness: 0.5, metalness: 0.5 });
     const accentMat = new THREE.MeshStandardMaterial({ color: profile.colors.accent, roughness: 0.32, metalness: 0.6 });
     const wheelR = profile.wheelRadius;
@@ -302,6 +373,7 @@
 
   LD.Scene3D.VehicleMeshes = {
     build: build,
-    updateMesh: updateMesh
+    updateMesh: updateMesh,
+    addWheelHardware: addWheelHardware
   };
 })();

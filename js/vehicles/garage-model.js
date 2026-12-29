@@ -41,6 +41,7 @@
       if (mat.name === 'Stop') lights.taillightL = o;
       if (mat.name === 'DRL') lights.headlightL = o;
     });
+    const profile = LD.Sim.VEHICLES.get(id);
     for (const key of bike ? ['FrontR','RearR'] : ['FrontL','FrontR','RearL','RearR']) {
       const spin = model.getObjectByName(key);
       if (!spin) throw Error('Missing hub '+key);
@@ -52,6 +53,8 @@
       pivot.add(axle);
       axle.add(spin);
       exterior.add(pivot);
+      const wheelWidth = bike ? (key === 'FrontR' ? 0.14 : 0.20) : 0.28;
+      LD.Scene3D.VehicleMeshes.addWheelHardware(T, axle, profile.wheelRadius, wheelWidth);
       wheels.push({pivot,spin:axle,ride:pivot.position.y});
     }
     let contact;
