@@ -539,7 +539,7 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
         },
         volumetric: {
           enabled: !!(volumetric && volumetric.enabled),
-          meshes: volumetric && volumetric.enabled ? (volumetric.patches.length + volumetric.shafts.length) : 0
+          meshes: volumetric && volumetric.enabled ? (volumetric.patches.length + volumetric.shafts.length + (volumetric.headlightShafts ? volumetric.headlightShafts.length : 0)) : 0
         },
         bloom: {
           strength: this.bloom ? this.bloom.strength : 0,

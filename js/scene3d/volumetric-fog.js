@@ -27,6 +27,13 @@
     uniform float uOpacity;
     uniform vec3 uCamera;
     uniform vec3 uColor;
+    uniform float uGroundY;
+    uniform float uHeightFalloff;
+    uniform float uFogHeight;
+    uniform float uFogNear;
+    uniform float uFogFar;
+    uniform float uDensityMul;
+    uniform float uDaylight;
     varying vec3 vWorld;
     float hash21(vec2 p) {
       p = fract(p * vec2(123.34, 456.21));
@@ -54,7 +61,12 @@
       float dist = length(vWorld.xz - uCamera.xz);
       float nearFade = smoothstep(0.0, 28.0, dist);
       float farFade = 1.0 - smoothstep(120.0, 300.0, dist);
-      float a = uDensity * (0.35 + 1.05 * n) * nearFade * farFade * uOpacity;
+      float heightFactor = clamp(1.0 - (vWorld.y - uGroundY) / max(uFogHeight, 0.1), 0.0, 1.0);
+      heightFactor = pow(heightFactor, uHeightFalloff);
+      float distanceFactor = smoothstep(uFogFar, uFogNear, dist);
+      float weather = uDensityMul;
+      float a = uDensity * (0.35 + 1.05 * n) * nearFade * farFade * uOpacity *
+                heightFactor * distanceFactor * weather * (0.65 + 0.35 * (1.0 - uDaylight));
       gl_FragColor = vec4(uColor, clamp(a, 0.0, 0.72));
     }
   `;
@@ -109,6 +121,7 @@
       this.root = null;
       this.patches = [];
       this.shafts = [];
+      this.headlightShafts = [];
       this.fogMaterial = null;
       this.shaftMaterial = null;
       this._build();
@@ -130,7 +143,14 @@
           uDensity: { value: density },
           uOpacity: { value: 0.5 },
           uCamera: { value: new T.Vector3() },
-          uColor: { value: fogColor }
+          uColor: { value: fogColor },
+          uGroundY: { value: 0 },
+          uHeightFalloff: { value: 1.2 },
+          uFogHeight: { value: 8 },
+          uFogNear: { value: 0 },
+          uFogFar: { value: 260 },
+          uDensityMul: { value: 1 },
+          uDaylight: { value: 1 }
         },
         vertexShader: VERTEX,
         fragmentShader: FOG_FRAG,
@@ -184,6 +204,20 @@
           this.shafts.push(mesh);
         }
       }
+
+      const headlightGeo = new T.CylinderGeometry(0.4, 1.8, 18, 12, 1, true);
+      const headlightMat = new T.MeshBasicMaterial({
+        color: 0xfff3db, transparent: true, opacity: 0.07,
+        blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide
+      });
+      for (let i = 0; i < 2; i++) {
+        const mesh = new T.Mesh(headlightGeo, headlightMat);
+        mesh.rotation.x = Math.PI / 2;
+        mesh.frustumCulled = false;
+        mesh.visible = false;
+        this.root.add(mesh);
+        this.headlightShafts.push(mesh);
+      }
     }
 
     update(dt, cameraPos, motion) {
@@ -191,6 +225,13 @@
       if (this.fogMaterial) {
         this.fogMaterial.uniforms.uTime.value = this.time;
         this.fogMaterial.uniforms.uCamera.value.copy(cameraPos || { x: 0, y: 0, z: 0 });
+        const day = (this.sceneMgr.environment && this.sceneMgr.environment.daylight != null) ? this.sceneMgr.environment.daylight : 1;
+        this.fogMaterial.uniforms.uDaylight.value = day;
+        const groundY = (this.sceneMgr.trackData && this.sceneMgr.trackData.findNearest && cameraPos)
+          ? this.sceneMgr.trackData.findNearest(cameraPos.x, cameraPos.z).y : 0;
+        this.fogMaterial.uniforms.uGroundY.value = groundY + 0.7;
+        const densityMul = this.identity.rain ? 1.2 : this.identity.weather === 'dust' ? 1.1 : this.identity.weather === 'snow' ? 1.0 : 0.85;
+        this.fogMaterial.uniforms.uDensityMul.value = densityMul;
       }
       if (this.shaftMaterial) {
         this.shaftMaterial.uniforms.uTime.value = this.time;
@@ -208,6 +249,29 @@
         this.patches[i].position.set(sp.x, sp.y + 0.7, sp.z);
         this.patches[i].visible = this.enabled;
       }
+
+      const player = motion && motion.player;
+      const day = (this.sceneMgr.environment && this.sceneMgr.environment.daylight != null) ? this.sceneMgr.environment.daylight : 1;
+      const showHeadlights = this.enabled && !!player && (day < 0.55 || (this.identity.rain || 0) > 0.5);
+      for (const shaft of this.headlightShafts) shaft.visible = showHeadlights;
+      if (showHeadlights) {
+        const body = player.body;
+        const yaw = body.yaw || 0;
+        const fx = Math.sin(yaw), fz = Math.cos(yaw);
+        const sx = Math.cos(yaw), sz = -Math.sin(yaw);
+        for (let i = 0; i < this.headlightShafts.length; i++) {
+          const side = i === 0 ? -0.75 : 0.75;
+          const baseX = body.position.x + fx * 2.2 + sx * side;
+          const baseZ = body.position.z + fz * 2.2 + sz * side;
+          const baseY = body.position.y + 0.45;
+          const tipX = baseX + fx * 18;
+          const tipZ = baseZ + fz * 18;
+          const tipY = baseY - 0.35;
+          const shaft = this.headlightShafts[i];
+          shaft.position.set((baseX + tipX) * 0.5, (baseY + tipY) * 0.5, (baseZ + tipZ) * 0.5);
+          shaft.lookAt(tipX, tipY, tipZ);
+        }
+      }
     }
 
     setQuality(q) {
@@ -218,6 +282,12 @@
         const density = this.identity.rain ? 0.5 : this.identity.weather === 'dust' ? 0.42 : this.identity.weather === 'snow' ? 0.36 : 0.16;
         this.fogMaterial.uniforms.uDensity.value = density * (quality.effects || 1);
         this.fogMaterial.uniforms.uOpacity.value = 0.38 + 0.22 * (quality.effects || 1);
+        this.fogMaterial.uniforms.uHeightFalloff.value = quality.id === 'low' ? 0.8 : quality.id === 'medium' ? 1.0 : 1.2;
+        this.fogMaterial.uniforms.uFogHeight.value = quality.id === 'low' ? 5 : quality.id === 'medium' ? 7 : 10;
+        this.fogMaterial.uniforms.uFogNear.value = 0;
+        this.fogMaterial.uniforms.uFogFar.value = quality.id === 'low' ? 180 : quality.id === 'medium' ? 240 : 320;
+        const densityMul = this.identity.rain ? 1.2 : this.identity.weather === 'dust' ? 1.1 : this.identity.weather === 'snow' ? 1.0 : 0.85;
+        this.fogMaterial.uniforms.uDensityMul.value = densityMul * (quality.effects || 1);
       }
       if (this.shaftMaterial) {
         this.shaftMaterial.uniforms.uIntensity.value = (this.identity.weather === 'rain' || this.identity.weather === 'dust' ? 0.34 : 0.16) * (quality.effects || 1);
@@ -231,6 +301,8 @@
       if (this.shaftMaterial) this.shaftMaterial.dispose();
       for (const mesh of this.patches) if (mesh.parent) mesh.parent.remove(mesh);
       for (const mesh of this.shafts) if (mesh.parent) mesh.parent.remove(mesh);
+      for (const mesh of this.headlightShafts) if (mesh.parent) mesh.parent.remove(mesh);
+      this.headlightShafts = [];
       if (this.root && this.root.parent) this.root.parent.remove(this.root);
       this.root = null;
     }
