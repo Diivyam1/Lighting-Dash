@@ -83,8 +83,8 @@
         this.effects = new LD.Damage.EffectsSystem({
           THREE: this.sceneMgr.THREE,
           scene: this.sceneMgr.scene,
-          onCrashAudio: () => {
-            if (this.audio && this.audio.crash) this.audio.crash();
+          onCrashAudio: (_,speed) => {
+            this.audio?.triggerCollision?.(clamp(speed/24,.05,1));
           }
         });
         this.visualDamage = new LD.Damage.VisualDamage({

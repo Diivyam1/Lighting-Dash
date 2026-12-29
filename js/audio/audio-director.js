@@ -688,7 +688,7 @@
       const rough = (surface === 'curb' || surface === 'gravel' || surface === 'grass' || surface === 'snow');
 
       /* Road + wind noise scale with speed. */
-      g.roadGain.gain.setTargetAtTime(Math.max(0.0001, Math.pow(speedPct, 1.25) * (wet ? 0.24 : 0.14)), t, 0.1);
+      g.roadGain.gain.setTargetAtTime(Math.max(0.0001, Math.pow(speedPct, 1.25) * (wet ? 0.24 : 0.14) + braking*speedPct*.095), t, 0.1);
       g.roadFilter.frequency.setTargetAtTime(240 + speedPct * 420 + braking*speedPct*900, t, 0.12);
       g.windGain.gain.setTargetAtTime(Math.max(0.0001, Math.pow(speedPct, 2) * (this.interior ? 0.08 : 0.26)), t, 0.12);
       g.windFilter.frequency.setTargetAtTime(560 + speedPct * 900 + (this.interior ? -180 : 0), t, 0.15);
@@ -745,6 +745,14 @@
      * list: [{ id, x, z, yaw, speed (m/s), profileId, throttle }]
      * listener: { x, z, yaw, speed, interior }
      */
+    _releaseOpponent(voice) {
+      const t=this.ctx.currentTime;
+      voice.gain.gain.setTargetAtTime(.0001,t,.018);
+      voice.osc.onended=()=>{voice.gain.disconnect();voice.pan?.disconnect();};
+      voice.osc.stop(t+.1);
+      voice.osc2.stop(t+.1);
+    }
+
     updateOpponents(list, listener) {
       if (!this.ctx || !this.buses || !listener) return;
       const ctx = this.ctx;
@@ -756,21 +764,30 @@
         if (!op || op.id == null) return;
         const dx = (op.x || 0) - (listener.x || 0);
         const dz = (op.z || 0) - (listener.z || 0);
-        const dist = Math.hypot(dx, dz);
-        if (dist > 120) return;
+        const dy=(op.y||0)-(listener.y||0);
+        const dist = Math.hypot(dx,dy,dz);
+        if (dist > (this.opponents.has(op.id)?135:120)) return;
         seen.add(op.id);
         let voice = this.opponents.get(op.id);
         const pid = op.profileId && PROFILES[op.profileId] ? op.profileId : 'v8-naturally-aspirated';
+        if (voice && voice.pid!==pid) {
+          this._releaseOpponent(voice);
+          voice=null;
+        }
         if (!voice) {
           const prof = PROFILES[pid];
-          const osc = this._osc('sawtooth', 70);
-          const osc2 = this._osc('square', 35);
+          const osc = this._osc(prof.kind==='electric'?'sine':'sawtooth',70);
+          const osc2 = this._osc(prof.kind==='electric'?'triangle':'square',35);
           const filter = ctx.createBiquadFilter();
           filter.type = 'lowpass';
           filter.frequency.value = prof.filterLo * 1.4;
           const gain = ctx.createGain();
           gain.gain.value = 0.0001;
-          const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+          const pan = ctx.createPanner ? ctx.createPanner() : ctx.createStereoPanner?.();
+          if(pan?.positionX){
+            pan.panningModel='HRTF';
+            pan.rolloffFactor=0; // explicit attenuation below
+          }
           osc.connect(filter); osc2.connect(filter); filter.connect(gain);
           if (pan) { gain.connect(pan); pan.connect(this.buses.engine); } else { gain.connect(this.buses.engine); }
           osc.start(); osc2.start();
@@ -778,34 +795,36 @@
           this.opponents.set(op.id, voice);
         }
         /* Doppler: radial velocity (positive = moving away). */
-        const radial = (dist - voice.prevDist) / Math.max(0.016, Math.min(0.2, (performance.now() - (voice.lastAt || performance.now() - 16)) / 1000));
-        voice.lastAt = performance.now();
-        voice.prevDist = dist;
+        const radial=((op.velocity?.x||0)-(listener.velocity?.x||0))*dx/Math.max(1,dist)
+          +((op.velocity?.z||0)-(listener.velocity?.z||0))*dz/Math.max(1,dist);
         const doppler = clamp(c / (c + radial), 0.72, 1.38);
 
         /* Bearing relative to listener heading. */
         const rel = Math.atan2(dx, dz) - (listener.yaw || 0);
         const pan = clamp(Math.sin(rel) * -1, -1, 1);
-        if (voice.pan) voice.pan.pan.setTargetAtTime(pan, t, 0.05);
+        if (voice.pan?.positionX) {
+          voice.pan.positionX.setTargetAtTime(pan*Math.hypot(dx,dz),t,.04);
+          voice.pan.positionY.setTargetAtTime(dy,t,.04);
+          voice.pan.positionZ.setTargetAtTime(-Math.cos(rel)*Math.hypot(dx,dz),t,.04);
+        } else voice.pan?.pan.setTargetAtTime(pan,t,.04);
 
         const prof = voice.profile;
         const speedPct = clamp((op.speed || 0) / 95, 0, 1.1);
-        const gearFactor = 1 + ((op.gear || 2) - 1) * 0.06;
-        const base = prof.kind === 'electric' ? (160 + speedPct * 1400) : Math.max(28, (prof.idleRpm * 0.35 + speedPct * prof.redlineRpm * 0.55) / 60 * Math.max(1, prof.firing) * gearFactor);
+        const rpm=op.rpm??prof.idleRpm;
+        const base=prof.kind==='electric'?110+rpm*.15:rpm*prof.firing/60;
         const f = clamp(base * doppler, 22, 2200);
         voice.osc.frequency.setTargetAtTime(f, t, 0.06);
         voice.osc2.frequency.setTargetAtTime(f * 0.5, t, 0.06);
         const atten = 1 / (1 + Math.pow(dist / 13, 1.7));
         const interiorCut = listener.interior ? 0.55 : 1;
-        voice.gain.gain.setTargetAtTime(Math.max(0.0001, 0.085 * atten * interiorCut), t, 0.07);
+        voice.gain.gain.setTargetAtTime(Math.max(0.0001, (.017+.048*(op.throttle??.5)) * atten * interiorCut), t, 0.07);
         voice.filter.frequency.setTargetAtTime(clamp((prof.filterLo + speedPct * prof.filterHi) * (listener.interior ? 0.55 : 1), 120, 6000), t, 0.1);
       });
 
       /* Release voices that left the field. */
       this.opponents.forEach((voice, id) => {
         if (!seen.has(id)) {
-          try { voice.osc.stop(t + 0.1); voice.osc2.stop(t + 0.1); } catch (e) { /* ignore */ }
-          try { voice.gain.disconnect(); if (voice.pan) voice.pan.disconnect(); } catch (e) { /* ignore */ }
+          this._releaseOpponent(voice);
           this.opponents.delete(id);
         }
       });

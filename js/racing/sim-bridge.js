@@ -220,14 +220,14 @@
     const opponents = app.world.entities.filter(function (e) { return !e.isPlayer; }).map(function (e) {
       const p = e.currPose || { x: e.body.position.x, z: e.body.position.z };
       return {
-        id: e.id, x: p.x, z: p.z,
+        id:e.id,x:p.x,y:p.y,z:p.z,velocity:e.body.velocity,rpm:e.dyn.drivetrain.rpm,throttle:e._lastControls?.throttle,
         speed: Math.abs(e.dyn.speedMs || 0),
         gear: e.dyn.drivetrain ? e.dyn.drivetrain.gear : 2,
         profileId: LD.VehicleRegistry ? LD.VehicleRegistry.audioProfileFor(e.vehicleId) : null
       };
     });
     audio.updateOpponents(opponents, {
-      x: pose.x, z: pose.z, yaw: pose.yaw,
+      x:pose.x,y:pose.y,z:pose.z,yaw:pose.yaw,velocity:pEnt.body.velocity,
       speed: Math.abs(pEnt.dyn.speedMs || 0),
       interior: interior
     });
