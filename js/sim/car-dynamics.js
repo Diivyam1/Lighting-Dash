@@ -105,11 +105,21 @@
     /* --- 1. Steering response, speed sensitivity & damage pull --- */
     const steerInput = clamp(controls.steer || 0, -1, 1);
     const speedFactor = 1 / (1 + Math.pow(speedAbs / 28, 1.35) * steerCfg.speedSensitive);
-    const maxSteerRad = steerCfg.maxAngleDeg * C.DEG_TO_RAD * speedFactor;
+    let maxSteerRad = steerCfg.maxAngleDeg * C.DEG_TO_RAD * speedFactor;
+    // A full keyboard command requests usable cornering lock at speed.
+    // The tyre slip allowance keeps the rack responsive on long sweeping bends.
+    const assist = controls.player && !controls.handbrake ? controls.stability ?? .75 : 0;
+    const grip = (controls.grip ?? 1) * (carState.offroad ? .55 : 1);
+    const loadG = carState.downforceN / (vehicle.mass * C.GRAVITY);
+    const lateralLimit = C.GRAVITY * vehicle.tire.peakMu * grip * (.95 + .55 * loadG);
+    if (controls.player) {
+      const lock = Math.atan2(vehicle.wheelbase * lateralLimit, speedAbs * speedAbs);
+      maxSteerRad = Math.min(maxSteerRad, lock + (.105 - .055 * assist) * grip);
+    }
     const targetSteer = steerInput * maxSteerRad;
     const rate = Math.abs(steerInput) > Math.abs(carState.steerAngle / Math.max(0.01, maxSteerRad))
       ? steerCfg.rate : steerCfg.returnRate;
-    carState.steerAngle += (targetSteer - carState.steerAngle) * Math.min(1, dt * rate);
+    carState.steerAngle += (targetSteer - carState.steerAngle) * Math.min(1, dt * rate * (controls.player ? (rate === steerCfg.returnRate ? 1.9 : 1.38) : 1));
     const damagedSteer = carState.steerAngle + ((dmg.steeringPull || 0) * 0.085);
 
     /* --- 2. DRS flap (Formula 1 only, above 140 km/h with throttle open) --- */
@@ -120,7 +130,7 @@
     const aeroDmgLoss = 1 - clamp(dmg.aeroLoss || 0, 0, 0.55);
 
     /* --- 3. Aerodynamic drag & front/rear downforce --- */
-    const q = 0.5 * C.AIR_DENSITY * vFwd * Math.abs(vFwd);
+    const q = 0.5 * C.AIR_DENSITY * vFwd * vFwd;
     const dragAero = q * aeroCfg.cdA * drsDragMul * (1 + (dmg.aeroLoss || 0) * 0.45);
     const dfFront = Math.max(0, q * aeroCfg.clAFront * drsDfMul * aeroDmgLoss);
     const dfRear = Math.max(0, q * aeroCfg.clARear * drsDfMul * aeroDmgLoss);
@@ -347,6 +357,16 @@
 
       const yawDamp = body.yawRate * vehicle.inertia.y * (1.8 + speedAbs * 0.06);
       body.yawRate += ((sumYawTorque - yawDamp) / vehicle.inertia.y) * dt;
+      if (assist > 0 && vFwd > 3) {
+        // Simulate stability control with a bounded correcting moment.
+        // Positive side velocity means the nose trails the actual velocity.
+        const desired = steerInput * Math.min(vFwd * Math.tan(maxSteerRad) / vehicle.wheelbase,
+          lateralLimit / vFwd);
+        const slip = Math.atan2(vLat, vFwd);
+        const correction = (desired - body.yawRate) * 8 + slip * 20;
+        const blend = clamp((vFwd - 3) / 12, 0, 1);
+        body.yawRate += clamp(correction, -5, 5) * assist * blend * dt;
+      }
       body.yawRate = clamp(body.yawRate, -3.4, 3.4);
     }
 

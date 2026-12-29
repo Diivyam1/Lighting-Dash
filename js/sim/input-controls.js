@@ -54,6 +54,7 @@
       this.settings = {
         bindings: JSON.parse(JSON.stringify(DEFAULT_BINDINGS)),
         steerSensitivity: 1.0,
+        stability: 0.75,
         steerDeadzone: 0.06,
         steerGamma: 1.25,
         throttleRamp: 6.0,
@@ -260,12 +261,13 @@
       this.brakeVal += (bTarget - this.brakeVal) * Math.min(1, dt * (bTarget > this.brakeVal ? s.brakeRamp : 14));
 
       // A controller resting slightly off centre must not suppress keys or touch.
-      const rawSteer = keySteer || gp?.steer || 0;
-      const shapedSteer = clamp(
-        applyDeadzone(rawSteer, s.steerDeadzone, s.steerGamma) * s.steerSensitivity,
-        -1, 1
-      );
-      this.steerVal += (shapedSteer - this.steerVal) * Math.min(1, dt * (Math.abs(shapedSteer) > 0.05 ? 9 : 14));
+      const analog = clamp(applyDeadzone(gp?.steer || 0, s.steerDeadzone, s.steerGamma), -1, 1);
+      const target = keySteer || analog;
+      // Sensitivity changes time to lock. A key always retains full authority.
+      const recenter = !target || target * this.steerVal < 0;
+      const rate = recenter ? 19 : (keySteer ? 6.4 : 15) * s.steerSensitivity;
+      this.steerVal += (target - this.steerVal) * -Math.expm1(-dt * rate);
+      if (!target && Math.abs(this.steerVal) < .001) this.steerVal = 0;
 
       const shiftUp = (gp?.shiftUp && !this.padUp) || this._wasJustPressed('shiftUp') || this._touchPulse.shiftUp;
       const shiftDown = (gp?.shiftDown && !this.padDown) || this._wasJustPressed('shiftDown') || this._touchPulse.shiftDown;
@@ -277,6 +279,7 @@
       return {
         throttle: clamp(this.throttleVal, 0, 1),
         brake: clamp(this.brakeVal, 0, 1),
+        player: true, stability: s.stability,
         steer: clamp(this.steerVal, -1, 1),
         handbrake: this._isDown('handbrake') || !!this.touch.handbrake || !!(gp && gp.handbrake),
         clutch: this._isDown('clutch'),
