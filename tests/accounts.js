@@ -40,6 +40,11 @@ async function run(){
   assert.deepEqual(loaded.settings,changes);
   assert.equal(loaded.history.length,1);
   assert.equal(loaded.records[0].best,65000);
+  for(const [v,lap] of [[2,'61000'],[3,'68000']]){
+    await call('save',200,{owner,version:v,changes:{'lightingdash.lap.neon-bay':lap},races:[]},again);
+  }
+  assert.equal((await call('me',200,null,again)).records[0].best,61000);
+  await require('./reconnect')(again);
   assert.equal((await fetch(origin+'/accounts.js')).status,404);
   assert.equal(fs.readFileSync(process.env.LD_DATABASE+'-wal').includes(p.password),false);
   console.log('Two drivers, origin, validation, login, ownership, stale writes, retries, records and logout passed');

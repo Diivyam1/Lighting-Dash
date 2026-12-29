@@ -24,6 +24,7 @@ function clean(x,depth=0) {
 function validate(key,value) {
   valid(typeof value==='string' && value.length<=65536 && key.startsWith('lightingdash.'));
   const k=key.slice(13);
+  if(k.startsWith('lap.')) return valid(tracks.includes(k.slice(4)) && /^\d{1,8}$/.test(value) && Number(value)>0);
   if(k==='garage') return valid(cars.has(value));
   if(k==='circuit') return valid(/^[0-5]$/.test(value));
   if(['weather','time','flashes'].includes(k)) return valid(/^[\w-]{1,25}$/.test(value));
@@ -67,6 +68,13 @@ module.exports=function accounts(origin) {
     const settings=Object.fromEntries(sql('SELECT key,value FROM saves WHERE owner=?').all(user.id).map(x=>[x.key,x.value]));
     const history=sql('SELECT * FROM races WHERE owner=? ORDER BY at DESC LIMIT 20').all(user.id);
     const records=sql('SELECT track,min(lap) AS best,count(*) AS races FROM races WHERE owner=? GROUP BY track').all(user.id);
+    for(const track of tracks){
+      const lap=Number(settings['lightingdash.lap.'+track]);
+      if(!lap)continue;
+      const record=records.find(r=>r.track===track);
+      if(record)record.best=Math.min(record.best||Infinity,lap);
+      else records.push({track,best:lap,races:0});
+    }
     return {user,settings,history,records,unlocked:tracks};
   }
   function save(user,b){
@@ -77,7 +85,7 @@ module.exports=function accounts(origin) {
     try{
       const updated=sql('UPDATE users SET version=version+1,lastPlayed=? WHERE id=? AND version=?').run(Date.now(),user.id,b.version);
       if(!updated.changes) deny(409,'Another save arrived. Refresh to reconcile.');
-      const upsert=sql('INSERT INTO saves VALUES(?,?,?) ON CONFLICT(owner,key) DO UPDATE SET value=excluded.value');
+      const upsert=sql("INSERT INTO saves VALUES(?,?,?) ON CONFLICT(owner,key) DO UPDATE SET value=CASE WHEN substr(excluded.key,1,16)='lightingdash.lap' THEN CAST(min(CAST(saves.value AS INTEGER),CAST(excluded.value AS INTEGER)) AS TEXT) ELSE excluded.value END");
       for(const [k,v] of Object.entries(b.changes)) upsert.run(user.id,k,v);
       const record=sql('INSERT INTO races VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(owner,id) DO NOTHING');
       for(const r of b.races) record.run(user.id,r.id,r.track,r.car,r.mode,r.place,r.lap,r.at);

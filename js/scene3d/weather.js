@@ -11,9 +11,9 @@
   }
   for(const key of ['weather','time','flashes']) {
     const el=$('sim-'+key);
-    try {el.value=localStorage.getItem('lightingdash.'+key)||el.value;} catch {}
+    try {el.value=(LD.PlayerStorage || localStorage).getItem('lightingdash.'+key)||el.value;} catch {}
     el.onchange=()=>{
-      try {localStorage.setItem('lightingdash.'+key,el.value);} catch {}
+      try {(LD.PlayerStorage || localStorage).setItem('lightingdash.'+key,el.value);} catch {}
       settings();
     };
   }

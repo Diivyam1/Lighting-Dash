@@ -29,7 +29,7 @@
   function read(id) {
     if (memory.has(id)) return memory.get(id);
     let saved;
-    try { saved = JSON.parse(localStorage.getItem(key(id))); } catch {}
+    try { saved = JSON.parse((LD.PlayerStorage || localStorage).getItem(key(id))); } catch {}
     const sheet = {
       active: [0,1,2].includes(saved?.active) ? saved.active : 0,
       values: slots.map((_,i)=>sanitize(i, saved?.values?.[i] ?? (i ? null : legacy)))
@@ -42,7 +42,7 @@
     if (![0,1,2].includes(slot)) throw new RangeError('Unknown setup');
     sheet.active = slot;
     sheet.values[slot] = sanitize(slot, reset ? null : {...sheet.values[slot],...patch});
-    try { localStorage.setItem(key(id), JSON.stringify(sheet)); return true; }
+    try { (LD.PlayerStorage || localStorage).setItem(key(id), JSON.stringify(sheet)); return true; }
     catch { return false; }
   }
   function tune(base, settings) {

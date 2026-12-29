@@ -391,6 +391,11 @@
             entity.progress.lastLap = lapTime;
             if (entity.progress.bestLap == null || lapTime < entity.progress.bestLap) {
               entity.progress.bestLap = lapTime;
+              if (entity.isPlayer && !entity.driver && LD.PlayerStorage) {
+                const key = 'lightingdash.lap.' + this.trackData.def.id;
+                const ms = Math.round(lapTime * 1000);
+                if (ms < Number(LD.PlayerStorage.getItem(key) || Infinity)) LD.PlayerStorage.setItem(key, String(ms));
+              }
             }
           }
           entity.progress.lapStart = this.raceTime;

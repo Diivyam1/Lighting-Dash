@@ -62,14 +62,14 @@
 
   function load() {
     try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      const raw = JSON.parse((LD.PlayerStorage || localStorage).getItem(STORAGE_KEY) || 'null');
       if (raw && typeof raw === 'object') return Object.assign({}, DEFAULT_SETTINGS, raw);
     } catch (e) { /* ignore */ }
     return null;
   }
 
   function save(s) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
+    try { (LD.PlayerStorage || localStorage).setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
   }
 
   /* Conservative device capability detection. Never enables the heaviest

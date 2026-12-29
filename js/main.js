@@ -53,7 +53,7 @@
 
   const trackDefs = C.tracks;
   let selectedVehicle = C.carModels[0];
-  let selectedCircuit = 0;
+  let selectedCircuit = Number(storageGet('lightingdash.circuit')) || 0;
   let currentScreen = 'home';
   let garageTab = 'cars';
   let attractZ = 0;
@@ -65,10 +65,10 @@
 
   /* ---------- Saved best laps ---------- */
   function storageGet(key) {
-    try { return localStorage.getItem(key); } catch (e) { return null; }
+    try { return (LD.PlayerStorage || localStorage).getItem(key); } catch (e) { return null; }
   }
   function storageSet(key, val) {
-    try { localStorage.setItem(key, val); } catch (e) { /* ignore */ }
+    try { (LD.PlayerStorage || localStorage).setItem(key, val); } catch (e) { /* ignore */ }
   }
   function bestKey(circuitIndex, modelId) {
     return 'lightingdash.best.long.' + trackDefs[circuitIndex].id + '.' + modelId;
@@ -84,7 +84,7 @@
   trackDefs.forEach(function (t, i) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'card track-card' + (i === 0 ? ' selected' : '');
+    btn.className = 'card track-card' + (i === selectedCircuit ? ' selected' : '');
     btn.dataset.circuit = String(i);
     btn.dataset.theme = t.theme;
     btn.innerHTML =
@@ -110,6 +110,7 @@
 
   function selectCircuit(i) {
     selectedCircuit = i;
+    storageSet('lightingdash.circuit', String(i));
     circuitWrap.querySelectorAll('.card').forEach(function (c) {
       c.classList.toggle('selected', Number(c.dataset.circuit) === i);
     });

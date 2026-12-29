@@ -11,6 +11,7 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <link rel="stylesheet" href="css/paddock.css">
 <link rel="stylesheet" href="css/pit.css">
+<link rel="stylesheet" href="css/driver.css">
 </head>
 <body>
 <canvas id="game" aria-label="Lighting Dash classic race track"></canvas>
@@ -192,7 +193,7 @@
 
 <!-- HOME / LANDING PAGE -->
 <div id="home" class="overlay">
-  <header class="pit-header"><span class="bolt" aria-hidden="true">ϟ</span> LIGHTING <i>DASH</i><span id="home-credits"></span></header>
+  <header class="pit-header"><span class="bolt" aria-hidden="true">ϟ</span> LIGHTING <i>DASH</i><span id="home-credits"></span><button id="driver-open">Sign in</button></header>
   <div id="hero-stage"><span id="hero-index"></span>
     <div id="turntable"><canvas id="show-car" aria-label="Selected 3D vehicle. Drag to rotate."></canvas><span id="studio-status">Preparing vehicle…</span></div>
   </div>
@@ -474,7 +475,26 @@
   </div>
 </div>
 
+<dialog id="driver-dialog" aria-labelledby="driver-title">
+  <button type="button" aria-label="Close" id="driver-close">&#215;</button>
+  <small>LIGHTING DASH &nbsp; / &nbsp; DRIVER ID</small>
+  <h2 id="driver-title">Driver sign-in</h2>
+  <form id="driver-form" method="dialog">
+    <label>Driver name<input id="driver-name" autocomplete="username" required pattern="[A-Za-z0-9_\-]{3,24}" maxlength="24" placeholder="3-24 letters, numbers, _ or -"></label>
+    <label>Password<input id="driver-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required placeholder="At least 12 characters"></label>
+    <button id="driver-action">Sign in</button>
+    <button id="driver-switch" type="button">Create account</button>
+  </form>
+  <section id="driver-profile" hidden>
+    <p id="driver-status"></p><div id="driver-results"></div>
+    <button id="driver-resolve" hidden>Review local save</button>
+    <button id="driver-logout">Sign out</button>
+  </section>
+  <p id="driver-message" role="alert"></p>
+</dialog>
+<script id="driver-data" type="application/json"><!--driver-snapshot--></script>
 <script src="js/config.js"></script>
+<script src="js/player.js"></script>
 <script src="js/utils.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>

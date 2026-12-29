@@ -28,14 +28,14 @@
       first * (top / first) ** (i / (gears - 1)));
     sim.PROFILES[p.id] = p;
   }
-  try { selected = models.find(v => v.id === localStorage.getItem(key)) || selected; } catch {}
+  try { selected = models.find(v => v.id === (LD.PlayerStorage || localStorage).getItem(key)) || selected; } catch {}
   LD.Fleet = {
     models, get current() { return selected; },
     choose(id) {
       const next = models.find(v => v.id === id);
       if (!next) return;
       selected = next;
-      try { localStorage.setItem(key,id); } catch {}
+      try { (LD.PlayerStorage || localStorage).setItem(key,id); } catch {}
       window.dispatchEvent(new CustomEvent('vehiclechange',{detail:next}));
     },
     rival(i) {

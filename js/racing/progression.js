@@ -1,10 +1,10 @@
 /* Lighting Dash — Phase 8 progression: credits, ownership, upgrades, cosmetics,
- * achievements, statistics and local save (with a documented server-migration path).
+ * achievements, statistics and local or account saves.
  *
  * - The original seven vehicles (plus the three 3D extras) are owned from the
  *   start: nothing is locked behind a grind wall.
  * - Upgrades have explicit trade-offs so there is no single "best" build.
- * - Save data is versioned so it can later move to server-side profiles.
+ * - Save data is versioned for profile synchronization.
  */
 (function () {
   'use strict';
@@ -94,7 +94,7 @@
 
     load() {
       try {
-        const raw = localStorage.getItem(this.storageKey);
+        const raw = (LD.PlayerStorage || localStorage).getItem(this.storageKey);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && parsed.version === SAVE_VERSION) {
@@ -110,7 +110,7 @@
     }
 
     save() {
-      try { localStorage.setItem(this.storageKey, JSON.stringify(this.profile)); } catch (e) { /* ignore */ }
+      try { (LD.PlayerStorage || localStorage).setItem(this.storageKey, JSON.stringify(this.profile)); } catch (e) { /* ignore */ }
     }
 
     reset() {
@@ -288,6 +288,7 @@
       const newAchievements = this._checkAchievements();
       const bonus = newAchievements.reduce(function (sum, a) { return sum + a.reward; }, 0);
       if (bonus > 0) this.addCredits(bonus);
+      LD.PlayerStorage?.race(result);
       this.save();
       return {
         reward: reward,
@@ -346,28 +347,6 @@
         this.save();
         return { ok: true };
       } catch (e) { return { ok: false, reason: 'invalid JSON' }; }
-    }
-
-    /* Server-side profile migration is intentionally not enabled yet: there is
-     * no account backend in this project. This stub documents the intended flow
-     * and merges a remote profile defensively when a backend is added. */
-    migrateToServer(apiBase) {
-      const payload = {
-        version: SAVE_VERSION,
-        profile: this.exportProfile(),
-        note: 'Versioned local profile ready for upload to a future /profiles endpoint.'
-      };
-      if (!apiBase) {
-        return Promise.resolve({ ok: false, offline: true, payload: payload, reason: 'No server profile backend configured. Local save remains authoritative.' });
-      }
-      if (typeof fetch !== 'function') return Promise.resolve({ ok: false, reason: 'fetch unavailable' });
-      return fetch(String(apiBase).replace(/\/$/, '') + '/profiles', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
-      }).then(function (res) {
-        return { ok: res.ok, status: res.status };
-      }).catch(function (err) {
-        return { ok: false, reason: err && err.message ? err.message : 'network error' };
-      });
     }
 
     /* Merge rule for online play: keep the larger credits value, union owned
