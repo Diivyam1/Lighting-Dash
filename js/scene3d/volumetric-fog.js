@@ -205,14 +205,17 @@
         }
       }
 
-      const headlightGeo = new T.CylinderGeometry(0.4, 1.8, 18, 12, 1, true);
-      const headlightMat = new T.MeshBasicMaterial({
-        color: 0xfff3db, transparent: true, opacity: 0.07,
-        blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide
+      const headlightGeo = new T.CylinderGeometry(.15,1.4,18,16,1,true);
+      // lookAt orients +Z. Bake the cone axis so the narrow end starts at the lamp.
+      headlightGeo.rotateX(-Math.PI/2);
+      const headlightMat = new T.ShaderMaterial({
+        vertexShader:'varying float along; void main(){along=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader:'varying float along; void main(){float a=.052*pow(along,1.7)*(1.-smoothstep(.94,1.,along));gl_FragColor=vec4(1.,.94,.8,a);}',
+        transparent:true, blending:T.AdditiveBlending, depthWrite:false, side:T.FrontSide
       });
       for (let i = 0; i < 2; i++) {
         const mesh = new T.Mesh(headlightGeo, headlightMat);
-        mesh.rotation.x = Math.PI / 2;
+
         mesh.frustumCulled = false;
         mesh.visible = false;
         this.root.add(mesh);

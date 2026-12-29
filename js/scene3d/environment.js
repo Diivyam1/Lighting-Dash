@@ -126,6 +126,7 @@
     } catch (e) { return null; }
   }
 
+  function wrapRain(x){return x-46*Math.floor((x+23)/46);}
   const Environment = {
     IDENTITIES: IDENTITIES,
     current: null,
@@ -478,7 +479,7 @@
           seeds[i * 4 + 2] = (Math.random() - 0.5) * 46;
           seeds[i * 4 + 3] = 26 + Math.random() * 20;
         }
-        const mat = new THREE.LineBasicMaterial({ color: '#bfefff', transparent: true, opacity: 0.33, depthWrite:false, linewidth: 1 });
+        const mat = new THREE.LineBasicMaterial({ color: '#d2e4f6', transparent: true, opacity: 0.23, depthWrite:false, linewidth: 1 });
         const lines = new THREE.LineSegments(geo, mat);
         lines.frustumCulled = false;
         group.add(lines);
@@ -559,15 +560,21 @@
         const w = env.weather;
         if (!w) return;
         if (w.kind === 'rain') {
+          // Wrap a world-space volume so the camera drives through the rain.
+          const dx=c.x-(w.lastX??c.x), dz=c.z-(w.lastZ??c.z);
+          w.lastX=c.x;w.lastZ=c.z;
+          const wind=2.2+Math.sin(performance.now()*.0014)*1.2;
+          const wrap=wrapRain;
           for (let i = 0; i < w.drops; i++) {
             let y = w.seeds[i * 4 + 1] - w.seeds[i * 4 + 3] * dt * .72;
             if (y < 0) y += 26;
             w.seeds[i * 4 + 1] = y;
-            const x = c.x + w.seeds[i * 4];
-            const z = c.z + w.seeds[i * 4 + 2];
+            const x=c.x+(w.seeds[i*4]=wrap(w.seeds[i*4]-dx+wind*dt));
+            const z=c.z+(w.seeds[i*4+2]=wrap(w.seeds[i*4+2]-dz+dt));
+            const trail=w.seeds[i*4+3]*.012;
             const o = i * 6;
             w.pos[o] = x; w.pos[o + 1] = c.y - 6 + y; w.pos[o + 2] = z;
-            w.pos[o + 3] = x - 0.075; w.pos[o + 4] = c.y - 6 + y - .57; w.pos[o + 5] = z + 0.1;
+            w.pos[o + 3] = x+wind*.016; w.pos[o + 4] = c.y - 6 + y - trail; w.pos[o + 5] = z+.016;
           }
           w.attr.needsUpdate = true;
         } else if (w.kind === 'snow') {
