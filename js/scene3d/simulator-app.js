@@ -53,6 +53,7 @@
 
       this.active = false;
       this.paused = false;
+      this.tuning = false;
       this.phase = 'idle'; /* idle | countdown | racing | finished */
       this.trackData = null;
       this.vehicleId = 'vortex-gt';
@@ -210,6 +211,7 @@
       this.countdown = 3.0;
       this.raceTime = 0;
       this.paused = false;
+      this.tuning = false;
       this.lastT = performance.now();
       this._syncDrawerValues();
 
@@ -223,6 +225,7 @@
       this.controls.release();
       document.getElementById('pause').classList.add('hidden');
       this.paused = false;
+      this.tuning = false;
       cancelAnimationFrame(this.rafId);
       document.getElementById('sim-count').textContent='';
       this.canvas.classList.add('hidden');
@@ -305,6 +308,7 @@
       } else if (action === 'pause') {
         if (this.phase === 'finished') return;
         this.controls.release();
+        this.tuning = false;
         this.paused = !this.paused;
         document.getElementById('sim-drawer')?.classList.add('hidden');
         const p = document.getElementById('pause');
@@ -395,7 +399,7 @@
       const frameDt = clamp((now - this.lastT) / 1000, 0.001, C.MAX_FRAME_DT);
       this.lastT = now;
 
-      if (!this.paused) {
+      if (!this.paused && !this.tuning) {
         if (this.phase === 'countdown') {
           this.countdown -= frameDt;
           if (this.countdown <= 0) {
@@ -448,7 +452,7 @@
           bestLap: this.playerEntity.progress.bestLap,
           lastLap: this.playerEntity.progress.lastLap,
           ruleset: this.controls.settings.ruleset,
-          manualTransmission: this.controls.settings.manualTransmission,
+          manualTransmission: (this.controls.setup || this.controls.settings).manualTransmission,
           cameraMode: this.controls.settings.cameraMode,
           physicsBackend: this.world.bridge.backendName,
           playerPosXZ: { x: pPose.x, z: pPose.z, yaw: pPose.yaw },
@@ -499,11 +503,17 @@
       });
       bind('sim-drawer-btn', 'click', () => {
         const d = document.getElementById('sim-drawer');
-        if (d) d.classList.toggle('hidden');
+        if (d) {
+          this.tuning = !d.classList.toggle('hidden');
+          this.controls.release();
+          if (this.tuning) this._syncDrawerValues();
+        }
       });
       bind('sim-close-btn', 'click', () => {
         const d = document.getElementById('sim-drawer');
         if (d) d.classList.add('hidden');
+        this.tuning = false;
+        this.controls.release();
       });
       bind('sim-repair-btn', 'click', () => this.repairVehicle(this.vehicleId));
       bind('sim-exit-btn', 'click', () => {
@@ -514,18 +524,6 @@
         this.controls.settings.ruleset = e.target.value;
         this.controls.saveSettings();
       });
-      bind('sim-transmission', 'change', (e) => {
-        this.controls.settings.manualTransmission = e.target.value === 'manual';
-        this.controls.saveSettings();
-      });
-      bind('sim-abs', 'change', (e) => {
-        this.controls.settings.absEnabled = e.target.checked;
-        this.controls.saveSettings();
-      });
-      bind('sim-tc', 'change', (e) => {
-        this.controls.settings.tcEnabled = e.target.checked;
-        this.controls.saveSettings();
-      });
       bind('sim-hud-scale', 'input', (e) => {
         const v = Number(e.target.value);
         this.controls.settings.hudScale = v;
@@ -534,14 +532,6 @@
         const lbl = document.getElementById('sim-hud-scale-val');
         if (lbl) lbl.textContent = v.toFixed(2) + 'x';
       });
-      bind('sim-steer-sens', 'input', (e) => {
-        this.controls.settings.steerSensitivity = Number(e.target.value);
-        this.controls.saveSettings();
-      });
-      bind('sim-steer-dz', 'input', (e) => {
-        this.controls.settings.steerDeadzone = Number(e.target.value);
-        this.controls.saveSettings();
-      });
       bind('sim-reset-keys', 'click', () => {
         this.controls.resetBindings();
         this._syncDrawerValues();
@@ -549,19 +539,15 @@
     }
 
     _syncDrawerValues() {
+      this.refreshSetup?.();
       const s = this.controls.settings;
       const set = (id, prop, val) => {
         const el = document.getElementById(id);
         if (el) el[prop] = val;
       };
       set('sim-ruleset', 'value', s.ruleset);
-      set('sim-transmission', 'value', s.manualTransmission ? 'manual' : 'auto');
-      set('sim-abs', 'checked', s.absEnabled);
-      set('sim-tc', 'checked', s.tcEnabled);
       set('sim-hud-scale', 'value', s.hudScale);
       set('sim-hud-scale-val', 'textContent', s.hudScale.toFixed(2) + 'x');
-      set('sim-steer-sens', 'value', s.steerSensitivity);
-      set('sim-steer-dz', 'value', s.steerDeadzone);
       set('sim-unit-btn', 'textContent', 'UNIT: ' + s.unit.toUpperCase());
       set('cam-toggle-btn', 'textContent', 'CAM: ' + s.cameraMode.toUpperCase());
       set('sim-backend-badge', 'textContent', 'PHYSICS: ' + this.world.bridge.backendName.toUpperCase());

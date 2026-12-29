@@ -165,7 +165,7 @@
           if (this.onRebind) this.onRebind(act, this.settings.bindings[act]);
           return;
         }
-        if (!LD.simApp?.active || e.target?.matches?.('input,select,textarea')) return;
+        if (!LD.simApp?.active || LD.simApp.tuning || e.target?.matches?.('input,select,textarea')) return;
         if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (this.settings.bindings.pause.includes(e.code)) {
           if (!e.repeat) this._dispatchEdgeActions(e.code);

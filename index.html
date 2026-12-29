@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="css/expanded.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <link rel="stylesheet" href="css/paddock.css">
+<link rel="stylesheet" href="css/pit.css">
 </head>
 <body>
 <canvas id="game" aria-label="Lighting Dash classic race track"></canvas>
@@ -37,10 +38,32 @@
 <!-- 3D SIMULATOR SETTINGS DRAWER -->
 <div id="sim-drawer" class="sim-drawer hidden">
   <div class="sim-drawer-head">
-    <strong>Simulator Settings</strong>
-    <span id="sim-backend-badge" class="badge">PHYSICS: FALLBACK-3D</span>
-    <button id="sim-close-btn" class="btn ghost small" type="button">✕</button>
+    <strong>Driving settings</strong>
+    <button id="sim-close-btn" class="btn ghost small" type="button">Done</button>
   </div>
+  <nav class="pit-tabs" aria-label="Settings pages">
+    <button data-page="setup" aria-pressed="true">Setup</button>
+    <button data-page="race">Race</button>
+    <button data-page="video">Graphics</button>
+    <button data-page="keys">Controls</button>
+  </nav>
+  <section data-panel="setup">
+    <h3 id="pit-machine"></h3>
+    <div id="pit-slots" class="pit-tabs" aria-label="Vehicle setups"></div>
+    <div id="pit-trims"></div>
+  <label class="sim-row"><span>Transmission</span>
+    <select id="sim-transmission">
+      <option value="auto">Automatic</option>
+      <option value="manual">Manual (Q/E + C Clutch)</option>
+    </select>
+  </label>
+  <label class="sim-row"><span>ABS Assist</span><input id="sim-abs" type="checkbox" checked></label>
+  <label class="sim-row"><span>Traction Control</span><input id="sim-tc" type="checkbox" checked></label>
+    <div class="pit-footer"><small id="pit-save" role="status">Saved per vehicle</small>
+      <button id="pit-reset" class="btn ghost small" type="button">Reset setup</button>
+    </div>
+  </section>
+  <section data-panel="race" hidden>
   <label class="sim-row"><span>Weather</span><select id="sim-weather">
     <option value="local">Circuit default</option><option value="clear">Clear</option>
     <option value="rain">Rain</option><option value="storm">Thunderstorm</option>
@@ -57,37 +80,13 @@
       <option value="arcade">Arcade (Nitro Allowed)</option>
     </select>
   </label>
-  <label class="sim-row"><span>Transmission</span>
-    <select id="sim-transmission">
-      <option value="auto">Automatic</option>
-      <option value="manual">Manual (Q/E + C Clutch)</option>
-    </select>
-  </label>
-  <label class="sim-row"><span>ABS Assist</span><input id="sim-abs" type="checkbox" checked></label>
-  <label class="sim-row"><span>Traction Control</span><input id="sim-tc" type="checkbox" checked></label>
   <label class="sim-row"><span>HUD Scale <em id="sim-hud-scale-val">1.00x</em></span><input id="sim-hud-scale" type="range" min="0.75" max="1.35" step="0.05" value="1"></label>
-  <label class="sim-row"><span>Steering Sensitivity</span><input id="sim-steer-sens" type="range" min="0.5" max="1.8" step="0.05" value="1"></label>
-  <label class="sim-row"><span>Steering Dead-zone</span><input id="sim-steer-dz" type="range" min="0" max="0.25" step="0.01" value="0.06"></label>
-  <div class="sim-drawer-section">
-    <h4>Controls</h4>
-    <div class="sim-key-grid">
-      <span><b>W / ↑</b> Gas</span>
-      <span><b>S / ↓</b> Brake / Reverse</span>
-      <span><b>A D / ← →</b> Steer</span>
-      <span><b>Space</b> Handbrake / bike rear</span>
-      <span><b>Q E</b> Manual down / up</span>
-      <span><b>C</b> Clutch</span>
-      <span><b>Shift</b> Turbo / arcade boost</span>
-      <span><b>R</b> DRS</span>
-      <span><b>F</b> ERS mode</span>
-      <span><b>V</b> Camera</span>
-      <span><b>H</b> Repair</span>
-      <span><b>P / Esc</b> Pause</span>
-      <span><b>M</b> Sound</span>
+    <div class="sim-drawer-actions">
+      <button id="sim-repair-btn" class="btn small" type="button">Repair vehicle</button>
+      <button id="sim-audio-btn" class="btn small" type="button">Audio mixer</button>
     </div>
-    <p class="menu-hint">On a phone or tablet the touch buttons show automatically. Use the TOUCH button on the top bar to switch them on or off.</p>
-  </div>
-  <div class="sim-drawer-section">
+  </section>
+  <section data-panel="video" hidden>
     <h4>Graphics (Low / Medium / High / Ultra)</h4>
     <label class="sim-row"><span>Quality preset</span>
       <select id="sim-quality">
@@ -106,12 +105,28 @@
       <button id="sim-perf-test-btn" class="btn small" type="button">RUN 5 s PERF TEST</button>
     </div>
     <div id="sim-perf-report" class="sim-perf-report"></div>
-  </div>
-  <div class="sim-drawer-actions">
-    <button id="sim-repair-btn" class="btn small" type="button">REPAIR VEHICLE</button>
-    <button id="sim-audio-btn" class="btn small" type="button">AUDIO MIXER</button>
-    <button id="sim-reset-keys" class="btn ghost small" type="button">RESET KEYS</button>
-  </div>
+    <span id="sim-backend-badge" class="badge"></span>
+  </section>
+  <section data-panel="keys" hidden>
+    <h4>Controls</h4>
+    <div class="sim-key-grid">
+      <span><b>W / ↑</b> Gas</span>
+      <span><b>S / ↓</b> Brake / Reverse</span>
+      <span><b>A D / ← →</b> Steer</span>
+      <span><b>Space</b> Handbrake / bike rear</span>
+      <span><b>Q E</b> Manual down / up</span>
+      <span><b>C</b> Clutch</span>
+      <span><b>Shift</b> Turbo / arcade boost</span>
+      <span><b>R</b> DRS</span>
+      <span><b>F</b> ERS mode</span>
+      <span><b>V</b> Camera</span>
+      <span><b>H</b> Repair</span>
+      <span><b>P / Esc</b> Pause</span>
+      <span><b>M</b> Sound</span>
+    </div>
+    <p class="menu-hint">On a phone or tablet the touch buttons show automatically. Use the TOUCH button on the top bar to switch them on or off.</p>
+    <button id="sim-reset-keys" class="btn ghost small" type="button">Reset keys</button>
+  </section>
 </div>
 
 <!-- HUD -->
@@ -484,6 +499,7 @@
 <script src="js/racing/career-ui.js"></script>
 <script src="js/scene3d/graphics-ui.js"></script>
 <script src="js/sim/garage-bridge.js"></script>
+<script src="js/sim/setup-ui.js"></script>
 <script src="js/main.js"></script>
 <script src="js/vehicles/studio.js"></script>
 </body>

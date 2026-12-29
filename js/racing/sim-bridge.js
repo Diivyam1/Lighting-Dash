@@ -383,7 +383,7 @@
     const dt = clamp((now - session.lastNow) / 1000, 0.001, 0.05);
     session.lastNow = now;
     if (!app.active) return;
-    if (app.paused) {
+    if (app.paused || app.tuning) {
       const a = LD.getAudio();
       if (a && a.silenceEngine) a.silenceEngine();
       return;

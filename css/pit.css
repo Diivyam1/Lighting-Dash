@@ -1,0 +1,27 @@
+#sim-drawer {
+  --accent:var(--race-color, #ffad59);
+  width:min(410px,calc(100vw - 22px));top:14px;right:11px;
+  max-height:calc(100dvh - 28px);padding:0 18px 14px;
+  overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#718093 transparent;
+  background:linear-gradient(140deg,#1a2636f5,#0b131ef7);font-family:Arial,sans-serif;
+}
+#sim-drawer [hidden]{display:none!important}
+#sim-drawer .sim-drawer-head {position:sticky;top:0;z-index:2;background:#192534;padding:12px 0;margin:0;display:flex;justify-content:space-between;align-items:center}
+#sim-drawer #sim-close-btn {color:#09111b;background:var(--accent);padding:8px 19px;font-weight:800}
+.pit-tabs {display:flex;gap:4px;padding:4px;background:#07121f;border-radius:11px}
+.pit-tabs button{flex:1 1 0;min-width:0;color:#b4c3d6;border:1px solid transparent;border-radius:8px;font-size:12px;font-weight:600;padding:10px 1px;background:transparent;cursor:pointer}
+.pit-tabs button:is(:hover,:focus-visible){border-color:#ffffff70}
+.pit-tabs button[aria-pressed=true]{background:#304056;color:white}
+#pit-slots button[aria-pressed=true]{background:var(--accent);color:#0c1625}
+#sim-drawer #pit-machine{font-size:18px;color:white;letter-spacing:-.3px;margin:18px 0 10px;text-transform:none}
+#sim-drawer .sim-row{font-size:13px;min-height:36px}
+#sim-drawer .pit-trim{display:grid;grid-template-columns:1.1fr 1fr 42px;gap:8px}
+.pit-trim input{width:100%;min-width:0;margin:0}
+#sim-drawer input{accent-color:var(--accent);cursor:pointer}
+#sim-drawer select{max-width:55%;font-size:12px;background:#111e31;color:#fff}
+.pit-trim output{font:600 12px monospace;text-align:right;color:var(--accent)}
+.pit-footer{margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:6px;color:#bac7d4}
+#sim-drawer [data-panel]{margin-top:10px}
+#sim-drawer h4 {font-size:13px;margin:18px 0 12px}
+#sim-drawer .menu-hint {font-size:12px;line-height:1.5}
+@media(max-width:400px){#sim-drawer{padding-inline:11px}#sim-drawer .sim-row,.pit-tabs button{font-size:11px}}
