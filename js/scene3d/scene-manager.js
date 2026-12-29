@@ -520,7 +520,10 @@
         pbr: {
           asphalt: !!(roadMat && roadMat.normalMap && roadMat.roughnessMap),
           apron: !!(apronMat && apronMat.normalMap && apronMat.roughnessMap),
-          normalMap: !!(roadMat && roadMat.normalMap)
+          normalMap: !!(roadMat && roadMat.normalMap),
+          aoMap: !!(roadMat && roadMat.aoMap),
+          metalnessMap: !!(roadMat && roadMat.metalnessMap),
+          displacementMap: !!(roadMat && roadMat.displacementMap)
         },
         planarReflection: {
           enabled: !!(this.reflection && this.reflection.enabled),

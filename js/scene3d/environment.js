@@ -191,10 +191,18 @@
         mat.map = set.map;
         mat.roughnessMap = set.roughnessMap;
         mat.normalMap = set.normalMap;
+        mat.aoMap = set.aoMap || null;
+        mat.metalnessMap = set.metalnessMap || null;
+        mat.displacementMap = set.displacementMap || null;
         mat.normalScale.set(normalScale == null ? 1 : normalScale, normalScale == null ? 1 : normalScale);
+        mat.aoMapIntensity = mat.aoMap ? 1 : 0;
+        mat.displacementScale = mat.displacementMap ? 0.035 : 0;
         mat.map.repeat.set(1, 1);
         mat.roughnessMap.repeat.set(1, 1);
         mat.normalMap.repeat.set(1, 1);
+        if (mat.aoMap) mat.aoMap.repeat.set(1, 1);
+        if (mat.metalnessMap) mat.metalnessMap.repeat.set(1, 1);
+        if (mat.displacementMap) mat.displacementMap.repeat.set(1, 1);
         mat.needsUpdate = true;
       }
 

@@ -287,18 +287,32 @@
       road.material.map = roadSet.map;
       road.material.roughnessMap = roadSet.roughnessMap;
       road.material.normalMap = roadSet.normalMap;
+      road.material.aoMap = roadSet.aoMap || null;
+      road.material.metalnessMap = roadSet.metalnessMap || null;
+      road.material.displacementMap = roadSet.displacementMap || null;
       road.material.normalScale.set(0.7, 0.7);
+      road.material.aoMapIntensity = 0.8;
+      road.material.displacementScale = 0.012;
+      road.material.metalness = 0.0;
       road.material.bumpMap = null;
       road.material.bumpScale = 0;
       road.material.color.set(0xffffff);
       road.material.map.repeat.set(1, repeatY);
       road.material.roughnessMap.repeat.set(1, repeatY);
       road.material.normalMap.repeat.set(1, repeatY);
+      if (road.material.aoMap) road.material.aoMap.repeat.set(1, repeatY);
+      if (road.material.metalnessMap) road.material.metalnessMap.repeat.set(1, repeatY);
+      if (road.material.displacementMap) road.material.displacementMap.repeat.set(1, repeatY);
       road.material.needsUpdate = true;
     } else {
       road.material.map = road.material.roughnessMap = aggregate;
       road.material.bumpMap = aggregate;
       road.material.bumpScale = .013;
+      road.material.aoMap = null;
+      road.material.metalnessMap = null;
+      road.material.displacementMap = null;
+      road.material.aoMapIntensity = 0;
+      road.material.displacementScale = 0;
     }
     // Use lamp spacing in spline coordinates. A single pass gives every pole
     // a pool of light and a broken, elongated sheen on the wet racing surface.
@@ -329,18 +343,32 @@
       apron.material.map = apronSet.map;
       apron.material.roughnessMap = apronSet.roughnessMap;
       apron.material.normalMap = apronSet.normalMap;
+      apron.material.aoMap = apronSet.aoMap || null;
+      apron.material.metalnessMap = apronSet.metalnessMap || null;
+      apron.material.displacementMap = apronSet.displacementMap || null;
       apron.material.normalScale.set(1.1, 1.1);
+      apron.material.aoMapIntensity = 1.1;
+      apron.material.displacementScale = 0.12;
+      apron.material.metalness = 0.0;
       apron.material.bumpMap = null;
       apron.material.bumpScale = 0;
       apron.material.color.set(0xffffff);
       apron.material.map.repeat.set(1, repeatY);
       apron.material.roughnessMap.repeat.set(1, repeatY);
       apron.material.normalMap.repeat.set(1, repeatY);
+      if (apron.material.aoMap) apron.material.aoMap.repeat.set(1, repeatY);
+      if (apron.material.metalnessMap) apron.material.metalnessMap.repeat.set(1, repeatY);
+      if (apron.material.displacementMap) apron.material.displacementMap.repeat.set(1, repeatY);
       apron.material.needsUpdate = true;
     } else {
       apron.material.map = aggregate;
       apron.material.bumpMap = aggregate;
       apron.material.bumpScale = .05;
+      apron.material.aoMap = null;
+      apron.material.metalnessMap = null;
+      apron.material.displacementMap = null;
+      apron.material.aoMapIntensity = 0;
+      apron.material.displacementScale = 0;
       apron.material.color.set(shoulderHex);
     }
     road.material.color.set(roadSet ? 0xffffff : 0x555960);

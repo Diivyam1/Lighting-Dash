@@ -111,6 +111,8 @@
     const height = new Float32Array(w * h);
     const albedo = new Uint8Array(w * h * 4);
     const roughness = new Uint8Array(w * h * 4);
+    const ao = new Uint8Array(w * h * 4);
+    const metalness = new Uint8Array(w * h * 4);
     const rand = mulberry32(seed ^ 0x9e3779b9);
 
     for (let y = 0; y < h; y++) {
@@ -181,6 +183,12 @@
         albedo[k] = r; albedo[k + 1] = g; albedo[k + 2] = b; albedo[k + 3] = 255;
         const rv = Math.max(0, Math.min(255, Math.round(rough * 255)));
         roughness[k] = rv; roughness[k + 1] = rv; roughness[k + 2] = rv; roughness[k + 3] = 255;
+        const aoValue = Math.max(0.18, Math.min(1, 0.66 + (hgt - 0.35) * 0.62 - (kind === 'gravel' ? detail * 0.18 : 0)));
+        const metalValue = kind === 'metal' ? 0.9 : 0.0;
+        const aov = Math.round(aoValue * 255);
+        ao[k] = aov; ao[k + 1] = aov; ao[k + 2] = aov; ao[k + 3] = 255;
+        const mv = Math.round(metalValue * 255);
+        metalness[k] = mv; metalness[k + 1] = mv; metalness[k + 2] = mv; metalness[k + 3] = 255;
         height[y * w + x] = hgt;
       }
     }
@@ -195,6 +203,25 @@
     const rCtx = rCv.getContext('2d');
     rCtx.putImageData(new ImageData(rClamped, w, h), 0, 0);
 
+    const aoClamped = new Uint8ClampedArray(ao);
+    const aoCv = makeCanvas(w, h);
+    const aoCtx = aoCv.getContext('2d');
+    aoCtx.putImageData(new ImageData(aoClamped, w, h), 0, 0);
+
+    const metalClamped = new Uint8ClampedArray(metalness);
+    const metalCv = makeCanvas(w, h);
+    const metalCtx = metalCv.getContext('2d');
+    metalCtx.putImageData(new ImageData(metalClamped, w, h), 0, 0);
+
+    const disp = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) {
+      const v = Math.max(0, Math.min(255, Math.round(height[i] * 255)));
+      const k = i * 4;
+      disp[k] = v; disp[k + 1] = v; disp[k + 2] = v; disp[k + 3] = 255;
+    }
+    const dispCv = makeCanvas(w, h);
+    dispCv.getContext('2d').putImageData(new ImageData(disp, w, h), 0, 0);
+
     const normalStrength = kind === 'asphalt' ? 2.4 : kind === 'grass' ? 3.4 : kind === 'gravel' ? 4.2 : 2.0;
     const nCv = heightToNormal(height, w, h, normalStrength);
 
@@ -202,6 +229,9 @@
       map: toTexture(window.LD.Scene3D.PBR.THREE, aCv, true, options.anisotropy || 4),
       roughnessMap: toTexture(window.LD.Scene3D.PBR.THREE, rCv, false, options.anisotropy || 4),
       normalMap: toTexture(window.LD.Scene3D.PBR.THREE, nCv, false, options.anisotropy || 4),
+      aoMap: toTexture(window.LD.Scene3D.PBR.THREE, aoCv, false, options.anisotropy || 4),
+      metalnessMap: toTexture(window.LD.Scene3D.PBR.THREE, metalCv, false, options.anisotropy || 4),
+      displacementMap: toTexture(window.LD.Scene3D.PBR.THREE, dispCv, false, options.anisotropy || 4),
       width: w,
       height: h
     };
@@ -266,21 +296,34 @@
           mat.map = set.map;
           mat.roughnessMap = set.roughnessMap;
           mat.normalMap = set.normalMap;
+          mat.aoMap = set.aoMap || null;
+          mat.metalnessMap = set.metalnessMap || null;
+          mat.displacementMap = set.displacementMap || null;
           mat.normalScale.set(opts.normalScaleX == null ? 1 : opts.normalScaleX, opts.normalScaleY == null ? 1 : opts.normalScaleY);
+          mat.aoMapIntensity = opts.aoMapIntensity != null ? opts.aoMapIntensity : (mat.aoMap ? 1 : 0);
+          mat.displacementScale = opts.displacementScale != null ? opts.displacementScale : 0;
           if (opts.repeatX != null || opts.repeatY != null) {
             const rx = opts.repeatX == null ? 1 : opts.repeatX;
             const ry = opts.repeatY == null ? 1 : opts.repeatY;
             if (mat.map) mat.map.repeat.set(rx, ry);
             if (mat.roughnessMap) mat.roughnessMap.repeat.set(rx, ry);
             if (mat.normalMap) mat.normalMap.repeat.set(rx, ry);
+            if (mat.aoMap) mat.aoMap.repeat.set(rx, ry);
+            if (mat.metalnessMap) mat.metalnessMap.repeat.set(rx, ry);
+            if (mat.displacementMap) mat.displacementMap.repeat.set(rx, ry);
           }
         } else {
           mat.map = null;
           mat.roughnessMap = null;
           mat.normalMap = null;
+          mat.aoMap = null;
+          mat.metalnessMap = null;
+          mat.displacementMap = null;
         }
         if (opts.roughness != null) mat.roughness = opts.roughness;
         if (opts.metalness != null) mat.metalness = opts.metalness;
+        if (opts.aoMapIntensity != null) mat.aoMapIntensity = opts.aoMapIntensity;
+        if (opts.displacementScale != null) mat.displacementScale = opts.displacementScale;
         mat.needsUpdate = true;
       }
       return mesh;
