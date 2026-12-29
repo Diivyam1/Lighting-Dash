@@ -56,8 +56,9 @@ module.exports=function accounts(origin) {
   db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000');
   const sql=q=>db.prepare(q);
   const version=sql('PRAGMA user_version').get().user_version;
-  if(version>1) throw Error('Unsupported database version');
+  if(version>2) throw Error('Unsupported database version');
   if(!version) db.exec('BEGIN IMMEDIATE;'+fs.readFileSync(path.join(__dirname,'schema.sql'),'utf8')+'COMMIT;');
+  if(version<2)db.exec('BEGIN IMMEDIATE; ALTER TABLE users ADD COLUMN recovery TEXT; PRAGMA user_version=2; COMMIT;');
   const secure=origin.startsWith('https:');
   const cookie=secure?'__Host-ldsid':'ldsid';
   const sid=req=>digest((req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)||'');
@@ -114,7 +115,7 @@ module.exports=function accounts(origin) {
       const setCookie=(val,age)=>res.setHeader('Set-Cookie',cookie+'='+val+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age+(secure?'; Secure':''));
       const revoke=()=>sql('DELETE FROM sessions WHERE hash=? OR expires<=?').run(sid(req),Date.now());
       if(url==='/api/logout'){revoke();setCookie('',0);return send({ok:true});}
-      valid(['/api/login','/api/register'].includes(url));
+      valid(['/api/login','/api/register','/api/code','/api/recover'].includes(url));
       valid(typeof b.name==='string' && /^[a-zA-Z0-9_-]{3,24}$/.test(b.name));
       valid(typeof b.password==='string' && b.password.length>=12 && b.password.length<=128 && !!b.password.trim());
       const now=Date.now(), ip=req.socket.remoteAddress;
@@ -124,7 +125,9 @@ module.exports=function accounts(origin) {
       if(++entry.count>15||busy>=2) deny(429,'Try again in a minute.');
       const register=url==='/api/register';
       const old=sql('SELECT * FROM users WHERE name=?').get(b.name);
-      const salt=old?.salt||token();
+      const recover=url==='/api/recover';
+      if(recover)valid(typeof b.code==='string' && /^[a-f0-9]{64}$/.test(b.code));
+      const salt=recover?token():old?.salt||token();
       let hash;
       busy++;
       try{hash=await derive(b.password,salt,64,{N:131072,r:8,p:1,maxmem:192*1024*1024});}finally{busy--;}
@@ -132,7 +135,25 @@ module.exports=function accounts(origin) {
       if(register){
         id=crypto.randomUUID();
         if(!sql('INSERT OR IGNORE INTO users(id,name,salt,hash,lastPlayed) VALUES(?,?,?,?,?)').run(id,b.name,salt,hash,Date.now()).changes) deny(409,'Choose another driver name.');
-      } else if(!old || !crypto.timingSafeEqual(hash,old.hash)) deny(401,'Incorrect driver name or password.');
+      } else if(recover){
+        db.exec('BEGIN IMMEDIATE');
+        try{
+          const changed=sql('UPDATE users SET salt=?,hash=?,recovery=NULL WHERE name=? AND recovery=?').run(salt,hash,b.name,digest(b.code));
+          if(!changed.changes)deny(401,'Invalid or already used recovery code.');
+          sql('DELETE FROM sessions WHERE owner=?').run(id);
+          db.exec('COMMIT');
+        }catch(e){db.exec('ROLLBACK');throw e;}
+      } else {
+        // Re-read after asynchronous scrypt in case another session reset the password.
+        const current=sql('SELECT hash FROM users WHERE name=?').get(b.name);
+        if(!old || !current || !crypto.timingSafeEqual(hash,current.hash)) deny(401,'Incorrect driver name or password.');
+        if(url==='/api/code'){
+          if(session(req)?.id!==id)deny(401,'Sign in again.');
+          const code=token();
+          sql('UPDATE users SET recovery=? WHERE id=?').run(digest(code),id);
+          return send({code});
+        }
+      }
       revoke();
       const secret=token();
       sql('INSERT INTO sessions VALUES(?,?,?)').run(digest(secret),id,Date.now()+week*1000);

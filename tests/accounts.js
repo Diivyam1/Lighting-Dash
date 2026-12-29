@@ -45,6 +45,16 @@ async function run(){
   }
   assert.equal((await call('me',200,null,again)).records[0].best,61000);
   await require('./reconnect')(again);
+  await call('code',401,p,b);
+  const {code}=await call('code',200,p,again);
+  const reset={...p,code,password:require('node:crypto').randomUUID()};
+  const replacement=await call('recover',200,reset);
+  assert.equal(await call('me',200,null,again),null);
+  assert.equal((await call('me',200,null,replacement)).history.length,2);
+  await call('recover',401,reset);
+  await call('login',401,p);
+  await call('login',200,reset);
+  console.log('Recovery ownership, revocation, code reuse, password replacement and saved history passed');
   assert.equal((await fetch(origin+'/accounts.js')).status,404);
   assert.equal(fs.readFileSync(process.env.LD_DATABASE+'-wal').includes(p.password),false);
   console.log('Two drivers, origin, validation, login, ownership, stale writes, retries, records and logout passed');

@@ -32,7 +32,7 @@
     timer=setTimeout(flush,ms);
   }
   function queue(){
-    report('Saving...');
+    if(!conflict)report('Saving...');
     journal();
     schedule();
   }
@@ -107,12 +107,31 @@
       queue();
     };
   }
-  let register=false;
+  let register=false,recover=false;
+  dialog.addEventListener?.('keydown',e=>e.stopPropagation());
+  dialog.onclose=()=>{
+    form.reset();
+    $('driver-verify').reset();
+    $('driver-once').textContent='';
+    recover=register=false;
+  };
+  $('driver-verify').onsubmit=async e=>{
+    e.preventDefault();
+    try{
+      const result=await post('code',{name:user.name,password:$('driver-confirm').value});
+      if(dialog.open)$('driver-once').textContent='Keep this single-use code private. It replaces any earlier code and disappears on close. '+result.code;
+    }catch(err){message.textContent=err.status?err.message:'Reconnect and try again.';}
+    finally{$('driver-verify').reset();}
+  };
   function mode(){
-    $('driver-title').textContent=user?user.name:register?'Join the grid':'Driver sign-in';
-    $('driver-action').textContent=register?'Create account':'Sign in';
+    $('driver-title').textContent=user?user.name:recover?'Recover account':register?'Join the grid':'Driver sign-in';
+    $('driver-action').textContent=recover?'Reset password and sign in':register?'Create account':'Sign in';
     $('driver-switch').textContent=register?'Already registered? Sign in':'New driver? Create account';
-    $('driver-password').autocomplete=register?'new-password':'current-password';
+    $('recovery-label').hidden=$('driver-code').disabled=!recover;
+    $('driver-forgot').hidden=register;
+    $('driver-forgot').textContent=recover?'Back to sign in':'Use recovery code';
+    $('driver-password').placeholder=recover?'New password (12+ characters)':'At least 12 characters';
+    $('driver-password').autocomplete=(register||recover)?'new-password':'current-password';
     message.textContent='';
   }
   button.onclick=()=>{
@@ -139,12 +158,13 @@
     dialog.showModal();
   };
   $('driver-close').onclick=()=>dialog.close();
-  $('driver-switch').onclick=()=>{register=!register;mode();};
+  $('driver-forgot').onclick=()=>{form.reset();recover=!recover;mode();};
+  $('driver-switch').onclick=()=>{recover=false;register=!register;mode();};
   form.onsubmit=async e=>{
     e.preventDefault();
     $('driver-action').disabled=true;
     try{
-      await post(register?'register':'login',{name:$('driver-name').value.trim(),password:$('driver-password').value});
+      await post(recover?'recover':register?'register':'login',{code:recover?$('driver-code').value:undefined,name:$('driver-name').value.trim(),password:$('driver-password').value});
       form.reset();
       location.reload();
     }catch(err){message.textContent=err.status?err.message:'Start the game server and reconnect.';}
@@ -157,5 +177,6 @@
       location.reload();
     }catch{message.textContent='Reconnect to sign out securely.';}
   };
-  if(location.protocol==='file:') button.hidden=true;
+  // Static hosting and exported single-file games have no same-origin API.
+  if(!user && raw!=='null')button.hidden=true;
 })();

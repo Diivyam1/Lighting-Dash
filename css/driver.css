@@ -1,8 +1,10 @@
+.pit-header{z-index:4;pointer-events:none}
+#home #driver-open{pointer-events:auto}
 #home-credits{margin-right:8px}
-#home #driver-open{margin-right:112px;max-width:24vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:9px 14px;background:#111b29b8;border:1px solid #ffffff42;border-radius:9px;letter-spacing:.04em;font:700 13px system-ui}
+#home #driver-open{margin-right:128px;max-width:24vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:9px 14px;background:#111b29b8;border:1px solid #ffffff42;border-radius:9px;letter-spacing:.04em;font:700 13px system-ui}
 #driver-dialog{box-sizing:border-box;width:min(420px,94vw);max-height:92dvh;overflow:auto;margin:auto;background:linear-gradient(145deg,#1b2a3c,#090e17 76%);color:white;border:1px solid #afc9e445;border-top:3px solid var(--ember);border-radius:18px;padding:32px;font:15px/1.5 system-ui;box-shadow:0 24px 100px #0009}
 #driver-dialog::backdrop{background:#030a13ae;backdrop-filter:blur(9px)}
-#driver-dialog h2{font:italic 900 32px/1.1 Arial;margin:12px 0 22px;overflow-wrap:anywhere}
+#driver-dialog h2{font:italic 900 32px/1.1 Arial;letter-spacing:.02em;margin:12px 0 22px;overflow-wrap:anywhere}
 #driver-dialog small,#driver-status{color:var(--ember);font-weight:800;letter-spacing:.09em}
 #driver-dialog input,#driver-dialog button{box-sizing:border-box;width:100%;padding:13px;border-radius:9px;background:#07101b;border:1px solid #9eb9d244;color:white;font:inherit;margin:6px 0 16px}
 #driver-dialog input:focus{outline:2px solid var(--ember)}
@@ -11,4 +13,9 @@
 #driver-dialog #driver-close{position:absolute;right:14px;top:6px;background:none;border:none;width:40px;font-size:22px;padding:4px}
 #driver-results{white-space:pre-line;font-size:14px;line-height:1.85;color:var(--ice);overflow-wrap:anywhere}
 #driver-message{color:#ffbda8;margin:8px 0 0}
-@media(max-width:720px){#home-credits{display:none}#home #driver-open{margin-left:auto;margin-right:85px;padding:7px;font-size:11px}.pit-header{font-size:18px}}
+@media(max-width:720px){#home-credits{display:none}#home #driver-open{margin-left:auto;margin-right:95px;padding:7px;font-size:11px}.pit-header{font-size:18px}}
+
+#driver-dialog summary{cursor:pointer;margin:18px 0 8px;color:var(--ice)}
+#driver-once{display:block;overflow-wrap:anywhere;user-select:text;font:14px/1.6 monospace}
+#driver-dialog #driver-forgot,#driver-dialog #driver-switch{font-size:14px;padding:8px;border:0;background:transparent;color:var(--ice)}
+#driver-dialog input::placeholder{color:#a4b4c6}

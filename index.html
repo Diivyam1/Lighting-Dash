@@ -483,12 +483,21 @@
   <form id="driver-form" method="dialog">
     <label>Driver name<input id="driver-name" autocomplete="username" required pattern="[A-Za-z0-9_\-]{3,24}" maxlength="24" placeholder="3-24 letters, numbers, _ or -"></label>
     <label>Password<input id="driver-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required placeholder="At least 12 characters"></label>
+    <label hidden id="recovery-label">One-time recovery code<input id="driver-code" disabled required autocomplete="off" pattern="[a-f0-9]{64}" maxlength="64"></label>
     <button id="driver-action">Sign in</button>
+    <button id="driver-forgot" type="button">Use recovery code</button>
     <button id="driver-switch" type="button">Create account</button>
   </form>
   <section id="driver-profile" hidden>
     <p id="driver-status"></p><div id="driver-results"></div>
     <button id="driver-resolve" hidden>Review local save</button>
+    <details><summary>Generate a recovery code</summary>
+      <form id="driver-verify" method="dialog">
+        <label>Confirm password<input type="password" id="driver-confirm" autocomplete="current-password" required minlength="12" maxlength="128"></label>
+        <button>Replace recovery code</button>
+      </form>
+      <output id="driver-once"></output>
+    </details>
     <button id="driver-logout">Sign out</button>
   </section>
   <p id="driver-message" role="alert"></p>
