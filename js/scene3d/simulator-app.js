@@ -365,7 +365,7 @@
 
         const input=this.controls.sample(dt);
         // Three's camera faces +Z, so screen-right is world -X at zero yaw.
-        input.steer *= -1;
+        input.steer = -input.steer || 0;
         input.grip=this.trackData.grip;
         return input;
       }

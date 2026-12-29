@@ -139,10 +139,10 @@
     const lowSpeedBlend = clamp(1 - speedAbs / 8, 0, 1);
     const desiredBar = lowSpeedBlend * (steerInput * 0.42) + (1 - lowSpeedBlend) * (motoState.leanRad * 0.22 - motoState.leanRate * 0.03);
     motoState.steerAngle += (desiredBar - motoState.steerAngle) * Math.min(1, dt * 12);
-    const dmgSteer = motoState.steerAngle + ((dmg.steeringPull || 0) * 0.06);
+    const dmgSteer = motoState.steerAngle * (1 - .22*Math.abs(dmg.steeringPull || 0));
 
     /* --- 2. Aerodynamics (MotoGP winglets add meaningful front downforce!) --- */
-    const q = 0.5 * C.AIR_DENSITY * vFwd * Math.abs(vFwd);
+    const q = 0.5 * C.AIR_DENSITY * vFwd * vFwd;
     const dragAero = q * aeroCfg.cdA;
     const dfFront = Math.max(0, q * (aeroCfg.clAFront || 0));
     const dfRear = Math.max(0, q * (aeroCfg.clARear || 0));
@@ -221,7 +221,7 @@
       const vWheelLong = wxVelFwd * Math.cos(delta) + wxVelLat * Math.sin(delta);
       const vWheelLat = -wxVelFwd * Math.sin(delta) + wxVelLat * Math.cos(delta);
 
-      const slipAngle = Math.atan2(vWheelLat, Math.max(Math.abs(vWheelLong), 1.4));
+      const slipAngle = Math.atan2(vWheelLat, Math.max(Math.abs(vWheelLong), vehicle.tire.B * vehicle.tire.C * C.GRAVITY * vehicle.tire.peakMu * dt * 2.5));
       const brakeF = clamp(controls.brake || 0, 0, 1) * vehicle.brakes.maxForce * (w.isFront ? vehicle.brakes.biasFront : (1 - vehicle.brakes.biasFront));
       let driveF = w.isFront ? 0 : rearDriveForce;
 

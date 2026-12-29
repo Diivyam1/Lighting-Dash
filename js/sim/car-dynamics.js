@@ -120,7 +120,8 @@
     const rate = Math.abs(steerInput) > Math.abs(carState.steerAngle / Math.max(0.01, maxSteerRad))
       ? steerCfg.rate : steerCfg.returnRate;
     carState.steerAngle += (targetSteer - carState.steerAngle) * Math.min(1, dt * rate * (controls.player ? (rate === steerCfg.returnRate ? 1.9 : 1.38) : 1));
-    const damagedSteer = carState.steerAngle + ((dmg.steeringPull || 0) * 0.085);
+    if (!steerInput && Math.abs(carState.steerAngle)<1e-5) carState.steerAngle=0;
+    const damagedSteer = carState.steerAngle * (1 - .22*Math.abs(dmg.steeringPull || 0));
 
     /* --- 2. DRS flap (Formula 1 only, above 140 km/h with throttle open) --- */
     const wantDrs = aeroCfg.drsAvailable && controls.drs && controls.throttle > 0.5 && vFwd > 38 && Math.abs(steerInput) < 0.35;
@@ -243,7 +244,7 @@
       const vWheelLat = -wxVelFwd * sinD + wxVelLat * cosD;
 
       /* Slip angle with low-speed stabilization to prevent singularities at standstill */
-      const denom = Math.max(Math.abs(vWheelLong), 1.4);
+      const denom = Math.max(Math.abs(vWheelLong), vehicle.tire.B * vehicle.tire.C * C.GRAVITY * vehicle.tire.peakMu * dt * 2.5);
       let slipAngle = Math.atan2(vWheelLat, denom);
       if (w.isFront && vehicle.tire.understeerBias) {
         slipAngle *= (1 - vehicle.tire.understeerBias * 0.45);

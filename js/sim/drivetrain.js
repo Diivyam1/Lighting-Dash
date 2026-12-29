@@ -306,11 +306,10 @@
    * Computes left/right wheel torque distribution across a driven axle using a limited-slip diff model.
    */
   function applyDifferential(axleForce, wheelSpeedDiff, lockRatio) {
-    const bias = clamp(wheelSpeedDiff * lockRatio * 0.25, -0.35, 0.35);
-    return {
-      left: axleForce * (0.5 - bias),
-      right: axleForce * (0.5 + bias)
-    };
+    // Right-minus-left speed. Transfer torque away from the faster shaft.
+    // Limit lock torque to a fraction of delivered axle torque, including coast.
+    const transfer = Math.abs(axleForce)*.25*lockRatio*Math.tanh(wheelSpeedDiff/10);
+    return {left: axleForce*.5 + transfer, right: axleForce*.5 - transfer};
   }
 
   LD.Sim.Drivetrain = {
