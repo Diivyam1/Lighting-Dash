@@ -1,1 +1,4 @@
 /Lighting-Dash.html
+*.sqlite*
+.env
+/check41.html
