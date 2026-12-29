@@ -112,8 +112,11 @@
     }
 
     async startDemo(circuitIndex = 0, fieldSize = 6) {
+      if (this._starting) return Promise.resolve(false);
+      this._starting = true;
       this.demoMode = true;
-      return this.startRace(circuitIndex || 0, this.vehicleId, fieldSize);
+      try { return await this.startRace(circuitIndex || 0, this.vehicleId, fieldSize); }
+      finally { this._starting = false; }
     }
 
     async startRace(circuitIndex, vehicleId, fieldSize = 5) {

@@ -90,9 +90,13 @@
     window.LD.simApp = simApp;
 
     if (new URLSearchParams(location.search).get('demo') === '1') {
-      setTimeout(() => {
-        if (LD.simApp && !LD.simApp.active) LD.simApp.startDemo(0, 6);
-      }, 1200);
+      let tries = 0;
+      const timer = setInterval(() => {
+        tries++;
+        if (!LD.simApp || LD.simApp.active || LD.simApp._starting) return;
+        if (tries > 30) { clearInterval(timer); return; }
+        LD.simApp.startDemo(0, 6);
+      }, 400);
     }
 
     const getSelectedVehicle = () => {
