@@ -14,6 +14,13 @@
     status.textContent=s;
     button.textContent=user?user.name+(s==='Saved'?'':' *'):'Sign in';
   }
+  // Inform other tabs when this browser changes identity. Never let an old
+  // session write under the new cookie. The API also checks the owner ID.
+  function changedIdentity(){
+    try{localStorage.setItem('ld.session-change',crypto.randomUUID());}catch{}
+    location.reload();
+  }
+  addEventListener('storage',e=>{if(e.key==='ld.session-change')location.reload();});
   function journal(){
     try{
       if(Object.keys(changes).length||races.length) localStorage.setItem(key,JSON.stringify({version,changes,races}));
@@ -166,7 +173,7 @@
     try{
       await post(recover?'recover':register?'register':'login',{code:recover?$('driver-code').value:undefined,name:$('driver-name').value.trim(),password:$('driver-password').value});
       form.reset();
-      location.reload();
+      changedIdentity();
     }catch(err){message.textContent=err.status?err.message:'Start the game server and reconnect.';}
     finally{$('driver-action').disabled=false;}
   };
@@ -174,7 +181,7 @@
     try{
       if(!await flush()&&!confirm('Unsynced edits will remain queued in this browser for your next sign-in. Sign out?'))return;
       await post('logout',{});
-      location.reload();
+      changedIdentity();
     }catch{message.textContent='Reconnect to sign out securely.';}
   };
   // Static hosting and exported single-file games have no same-origin API.

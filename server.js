@@ -42,7 +42,7 @@ const server = http.createServer(function (req, res) {
   if(urlPath.startsWith('/api/')) return players.handle(req,res,urlPath);
   if (urlPath === '/') urlPath = '/index.html';
 
-  if(!/^\/(index\.html|(?:js|css|assets|vendor|data)\/[a-zA-Z0-9_.\/-]+\.(?:css|m?js|glb|json|png|jpg|svg))$/.test(urlPath) || urlPath.includes('..')){
+  if(!/^\/(index\.html|tests\/(?:acceptance|phases-2-6-7-8)\.(?:html|js)|(?:js|css|assets|vendor|data)\/[a-zA-Z0-9_.\/-]+\.(?:css|m?js|glb|json|png|jpg|svg))$/.test(urlPath) || urlPath.includes('..')){
     res.writeHead(404);return res.end();
   }
   const filePath = path.normalize(path.join(ROOT, urlPath));

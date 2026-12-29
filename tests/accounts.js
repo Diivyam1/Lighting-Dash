@@ -55,7 +55,11 @@ async function run(){
   await call('login',401,p);
   await call('login',200,reset);
   console.log('Recovery ownership, revocation, code reuse, password replacement and saved history passed');
-  assert.equal((await fetch(origin+'/accounts.js')).status,404);
+  for(const path of ['/accounts.js','/.env','/schema.sql','/tests/browser-accounts.js']) assert.equal((await fetch(origin+path)).status,404);
+  for(const path of ['/tests/acceptance.html','/tests/phases-2-6-7-8.js','/js/player.js','/vendor/three.module.js','/css/driver.css']){
+    const resource=await fetch(origin+path);
+    assert.equal(resource.status,200);await resource.arrayBuffer();
+  }
   assert.equal(fs.readFileSync(process.env.LD_DATABASE+'-wal').includes(p.password),false);
   console.log('Two drivers, origin, validation, login, ownership, stale writes, retries, records and logout passed');
 }

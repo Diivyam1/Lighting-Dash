@@ -35,6 +35,7 @@ function validate(key,value) {
   valid(object(data)); clean(data);
   if(k==='graphics.v1') valid(['low','medium','high','ultra'].includes(data.preset));
   if(k==='profile.v1'){
+    valid(data.version===1 && Object.keys(data).every(k=>['version','createdAt','credits','ownedVehicles','upgrades','paint','achievements','stats'].includes(k)));
     valid(Array.isArray(data.ownedVehicles) && data.ownedVehicles.every(x=>typeof x==='string'));
     valid(object(data.stats) && object(data.stats.bestLaps) && Array.isArray(data.stats.modesFinished));
     valid(['paint','achievements','upgrades'].every(x=>object(data[x])));
@@ -51,6 +52,7 @@ function validateRace(r){
 }
 module.exports=function accounts(origin) {
   const file=path.resolve(process.env.LD_DATABASE || path.join(require('node:os').homedir(),'.lighting-dash','players.sqlite'));
+  if(!file.endsWith('.sqlite')) throw Error('LD_DATABASE must end with .sqlite');
   fs.mkdirSync(path.dirname(file),{recursive:true,mode:0o700});
   const db=new DatabaseSync(file);
   db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000');
