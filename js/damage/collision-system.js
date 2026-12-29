@@ -336,7 +336,7 @@
           }
 
           /* Anti-stuck recovery */
-          this._updateAntiStuck(ent, q, againstBarrier[i], barrierHalf, stepDt);
+          if (ent.aiDef && !ent.isPlayer) this._updateAntiStuck(ent, q, againstBarrier[i], barrierHalf, stepDt);
           sanitizeBody(body);
         }
       }

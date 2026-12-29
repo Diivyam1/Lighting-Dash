@@ -53,7 +53,6 @@
 
       this.active = false;
       this.paused = false;
-      this.demoMode = false;
       this.tuning = false;
       this.phase = 'idle'; /* idle | countdown | racing | finished */
       this.trackData = null;
@@ -73,12 +72,6 @@
       this.damageStore = {}; /* persists damage per vehicleId so Garage can display & repair */
 
       this.controls.onAction = (action) => this._handleAction(action);
-      window.addEventListener('keydown', (e) => {
-        if (e.key === 'd' || e.key === 'D') {
-          this.demoMode = !this.demoMode;
-          if (this.demoMode) this.controls.reset?.();
-        }
-      });
       this._bindOverlayUI();
     }
 
@@ -114,12 +107,11 @@
     async startDemo(circuitIndex = 0, fieldSize = 6) {
       if (this._starting) return Promise.resolve(false);
       this._starting = true;
-      this.demoMode = true;
-      try { return await this.startRace(circuitIndex || 0, this.vehicleId, fieldSize); }
+      try { return await LD.SimBridge.launch({circuitIndex,aiCount:fieldSize,spectate:true}); }
       finally { this._starting = false; }
     }
 
-    async startRace(circuitIndex, vehicleId, fieldSize = 5) {
+    async startRace(circuitIndex, vehicleId, fieldSize = 5, spectate = false) {
       this.circuitIndex = circuitIndex || 0;
       this.vehicleId = Vehicles.PROFILES[vehicleId] ? vehicleId : 'vortex-gt';
 
@@ -159,6 +151,7 @@
         x: pSpawn.x, y: pSpawn.y, z: pSpawn.z, yaw: pSpawn.yaw, s: pSpawn.s
       });
       this.playerEntity.gridSlot = playerSlot;
+      this.spectatorTarget = spectate ? this.playerEntity : null;
       /* Restore persisted damage if player didn't repair in Garage yet */
       if (this.damageStore[this.vehicleId]) {
         this.playerEntity.damage = this.damageStore[this.vehicleId];
@@ -241,6 +234,7 @@
 
     stop() {
       this.active = false;
+      this.spectatorTarget=null;
       this.controls.release();
       document.getElementById('pause').classList.add('hidden');
       this.paused = false;
@@ -364,69 +358,19 @@
 
     _controlsFor(entity, dt) {
       if (this.phase !== 'racing' || entity.progress.finished) return {throttle:0,brake:1,steer:0,manualTransmission:true};
-      if (entity.isPlayer) {
-        if (this.demoMode && this.phase === 'racing') return this._aiControls(entity, dt);
+      if (this.paused || this.tuning) return {steer:0,throttle:0,brake:0};
+      if (entity === this.playerEntity || entity.isPlayer) {
+        if (entity === this.spectatorTarget && entity === this.playerEntity)
+          return LD.Driver.drive(entity,this.world.entities,this.trackData,dt,this.trackData.grip);
+
         const input=this.controls.sample(dt);
         // Three's camera faces +Z, so screen-right is world -X at zero yaw.
         input.steer *= -1;
         input.grip=this.trackData.grip;
         return input;
       }
-return this._aiControls(entity, dt);
-    }
-
-    _aiControls(entity, dt) {
-      const ai = entity.aiDef || { skill: 0.9, latBias: 0 };
-      const count = this.trackData.count;
-      const n = this.trackData.findNearest(entity.body.position.x, entity.body.position.z);
-      const aim = this.trackData.samples[(n.index + 16) % count];
-      const corner = this.trackData.samples[(n.index + 7) % count];
-      const curve = Math.abs(corner.curvature) + Math.abs(aim.curvature) * 0.55;
-      const turn = Math.sign(corner.curvature) || 1;
-      const lineOff = -turn * Math.min(3.4, 0.9 + curve * 2.4) + (ai.latBias || 0) * 0.45;
-
-      let rival = null;
-      let rivalDist = Infinity;
-      const L = this.trackData.length;
-      for (let i = 0; i < this.world.entities.length; i++) {
-        const other = this.world.entities[i];
-        if (other === entity || other.isPlayer) continue;
-        const on = this.trackData.findNearest(other.body.position.x, other.body.position.z);
-        let ds = on.s - n.s;
-        if (ds < 0) ds += L;
-        if (ds > L * 0.5) ds -= L;
-        if (ds > 0 && ds < 26) {
-          const dd = Math.hypot(other.body.position.x - entity.body.position.x, other.body.position.z - entity.body.position.z);
-          if (dd < rivalDist) { rivalDist = dd; rival = other; }
-        }
-      }
-
-      const speed = Math.abs(entity.dyn.forwardSpeedMs || 0);
-      const top = entity.profile.theoreticalTopMs || 60;
-      const aggression = clamp(ai.overtakeAggro || 0.5, 0, 1);
-      let targetSpeed = clamp((top * ai.skill) / (1 + curve * 2.6), 18, top * 0.95);
-      if (rival && rival.dyn && (rival.dyn.forwardSpeedMs || 0) < speed - 1.5) targetSpeed += 7 + aggression * 9;
-
-      const tx = aim.x + aim.nx * lineOff;
-      const tz = aim.z + aim.nz * lineOff;
-      const desiredYaw = Math.atan2(tx - entity.body.position.x, tz - entity.body.position.z);
-      let yawErr = desiredYaw - entity.body.yaw;
-      while (yawErr > Math.PI) yawErr -= Math.PI * 2;
-      while (yawErr < -Math.PI) yawErr += Math.PI * 2;
-
-      let brake = 0;
-      if (speed > targetSpeed + 7) brake = 0.92;
-      else if (speed > targetSpeed - 4) brake = 0.45;
-      if (rival && rivalDist < 14 && speed > 12) brake = Math.max(brake, 0.25);
-
-      return {
-        throttle: speed < targetSpeed - 2 ? 0.96 : 0.18,
-        brake: brake,
-        steer: clamp(yawErr * (2.1 + aggression * 0.8), -1, 1),
-        absEnabled: true,
-        tcEnabled: true,
-        ruleset: C.RULESET.SIMULATOR
-      };
+      if (!entity.aiDef) return {steer:0,throttle:0,brake:0};
+      return LD.Driver.drive(entity,this.world.entities,this.trackData,dt,this.trackData.grip);
     }
 
     _updateProgress(entity, dt) {
