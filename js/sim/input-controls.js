@@ -261,10 +261,10 @@
       const tTarget = gp ? Math.max(keyThrottle, gp.throttle) : keyThrottle;
       const bTarget = gp ? Math.max(keyBrake, gp.brake) : keyBrake;
       this.throttleVal += (tTarget - this.throttleVal) * Math.min(1, dt * (tTarget > this.throttleVal ? s.throttleRamp : 12));
-      this.brakeVal += (bTarget - this.brakeVal) * Math.min(1, dt * (bTarget > this.brakeVal ? s.brakeRamp : 14));
+      this.brakeVal += (bTarget - this.brakeVal) * Math.min(1, dt * (bTarget > this.brakeVal ? this.settings.brakeRamp : 14));
 
       // A controller resting slightly off centre must not suppress keys or touch.
-      const analog = clamp(applyDeadzone(gp?.steer || 0, s.steerDeadzone, s.steerGamma), -1, 1);
+      const analog = clamp(applyDeadzone(gp?.steer || 0, s.steerDeadzone, this.settings.steerGamma), -1, 1);
       const target = keySteer || analog;
       // Sensitivity changes time to lock. A key always retains full authority.
       const recenter = !target || target * this.steerVal < 0;

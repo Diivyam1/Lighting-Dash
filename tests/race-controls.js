@@ -73,3 +73,42 @@ assert(app.paused && controls.touch.steerLeft===0);
 events.visibilitychange();
 assert(app.paused);
 console.log('Keyboard, touch, controller dead zone, shifts and pause passed');
+
+require('../js/sim/setups');
+require('../js/racing/pace-plan');
+require('../js/racing/racing-line');
+const machine=LD.Fleet.current.id;
+const gamepad={axes:[.63],buttons:[]};
+navigator.getGamepads=()=>[gamepad];
+key('KeyP');
+document.hidden=false;
+const rates=[];
+for(const slot of [0,1,2]){
+  LD.Setups.save(machine,slot,{});
+  LD.Setups.apply(app,machine);
+  controls.release();
+  key('KeyS');
+  const pedal=sample();
+  assert(pedal.brake>0 && pedal.brake<1);
+  assert(Number.isFinite(pedal.steer) && pedal.steer<0);
+  assert.equal(pedal.ruleset,controls.settings.ruleset);
+  controls.release();
+  key('KeyD');
+  rates.push(-sample().steer);
+}
+assert(rates[2]<rates[0] && rates[0]<rates[1]);
+controls.release();
+gamepad.axes[0]=0;
+for(const mode of ['braking','off','full']){
+  key('KeyL');
+  assert.equal(controls.settings.lineMode,mode);
+  key('KeyL',true);
+  assert.equal(controls.settings.lineMode,mode);
+}
+app.tuning=true;
+key('KeyD');key('KeyW');key('KeyL');
+const idle=sample();
+assert.equal(idle.throttle,0);
+assert.equal(Math.abs(idle.steer),0);
+assert.equal(controls.settings.lineMode,'full');
+console.log('Per-vehicle brake, analogue axis, digital response, guide toggle and tuning lock passed');
