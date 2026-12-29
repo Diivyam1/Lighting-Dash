@@ -162,6 +162,7 @@
     /* Audio: vehicle-specific profile, environment and clean start. */
     const audio = LD.getAudio();
     if (audio) {
+      if(audio.running) audio.stopRace();
       audio.setVehicle(profile);
       audio._richMode = true;
       audio.startRace();
@@ -193,12 +194,11 @@
     const interior = app.controls.settings.cameraMode === LD.Sim.CONSTANTS.CAMERA_MODE.COCKPIT;
     audio.setInterior(interior);
     if (tel) {
-      let slip = 0;
-      if (tel.wheels) {
-        tel.wheels.forEach(function (w) {
-          slip = Math.max(slip, clamp(Math.abs(w.slipRatio || 0) * 1.3, 0, 1));
-          if (w.skid) slip = Math.max(slip, clamp(w.skid, 0, 1));
-        });
+      let slip=0, surface='asphalt';
+      for(const w of pEnt.dyn.wheels)if(w.grounded){
+        const scrub=Math.max(Math.abs(w.slipAngle)/.2,Math.abs(w.slipRatio)/.24);
+        slip=Math.max(slip,clamp((scrub-.46)/.83,0,1));
+        if(w.surface!=='asphalt')surface=w.surface;
       }
       const maxKmh = Math.max(80, pEnt.profile.maxSpeedKmh || 300);
       audio.updateDrive({
@@ -209,7 +209,7 @@
         braking: app.controls.brakeVal,
         gear: tel.gear,
         speedPct: clamp(tel.speedKmh / maxKmh, 0, 1.25),
-        slip: slip,
+        slip, surface, boostPressure:tel.boost?.pressure,
         boosting: !!tel.nitroActive,
         overRev: !!tel.overRev,
         limiterCut: !!tel.limiterCut
@@ -221,14 +221,14 @@
     const opponents = app.world.entities.filter(function (e) { return !e.isPlayer; }).map(function (e) {
       const p = e.currPose || { x: e.body.position.x, z: e.body.position.z };
       return {
-        id: e.id, x: p.x, z: p.z,
+        id:e.id,x:p.x,y:p.y,z:p.z,velocity:e.body.velocity,rpm:e.dyn.drivetrain.rpm,throttle:e._lastControls?.throttle,
         speed: Math.abs(e.dyn.speedMs || 0),
         gear: e.dyn.drivetrain ? e.dyn.drivetrain.gear : 2,
         profileId: LD.VehicleRegistry ? LD.VehicleRegistry.audioProfileFor(e.vehicleId) : null
       };
     });
     audio.updateOpponents(opponents, {
-      x: pose.x, z: pose.z, yaw: pose.yaw,
+      x:pose.x,y:pose.y,z:pose.z,yaw:pose.yaw,velocity:pEnt.body.velocity,
       speed: Math.abs(pEnt.dyn.speedMs || 0),
       interior: interior
     });

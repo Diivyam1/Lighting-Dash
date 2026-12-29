@@ -2,6 +2,18 @@
 
 Race cars and motorcycles in WebGL, or pick **Classic 2D** for the original arcade game. All 40 machines in the 3D garage are available from the start.
 
+## Phase 4.1 driving notes
+
+In a normal 3D race, **D** steers right even when held. To watch the AI drive, open the game with `?demo=1` for a single spectator session. When resuming or reconnecting a controller, centre the stick and release the triggers before driving. Brake takes priority over throttle.
+
+Engines use original Web Audio synthesis. The firing patterns approximate different engine families. They are not manufacturer recordings. RPM, throttle, boost and gear changes shape the sound, while tyre slip and road conditions drive the noise layers. Rival voices use relative motion and distance.
+
+### Reproduce the checks
+
+Run `node tests/phase41.js` for four vehicle classes, grip changes, impacts, AI separation, frame rates and endurance. Run `node tests/race-controls.js`, `node tests/apex.js`, `node tests/weather.js` and `node tests/storm.js` for additional fleet and control coverage.
+
+Build a separate test page with `node tools/offline.js check41.html --checks`. Open it in Chrome, click **Run Phase 4.1 checks**, and keep the tab active without pressing driving keys. The test launches four races, sends keyboard events and samples the engine bus. Expect four PASS lines followed by COMPLETE. Omit `--checks` for the playable build.
+
 ## Play
 
 Run `node server.js` from this directory and open [localhost:3001](http://localhost:3001) in a browser with hardware acceleration enabled. Three.js, Rapier and the vehicle files are bundled in this repository. No package installation is required.

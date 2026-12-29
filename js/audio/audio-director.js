@@ -133,7 +133,7 @@
         });
 
         /* Reusable 2 s white-noise buffer. */
-        const len = Math.floor(ctx.sampleRate * 2);
+        const len = Math.floor(ctx.sampleRate * 5);
         const buf = ctx.createBuffer(1, len, ctx.sampleRate);
         const data = buf.getChannelData(0);
         for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
@@ -209,12 +209,13 @@
       let id = vehicleIdOrProfile;
       if (id && typeof id === 'object') id = id.id || id.vehicleId;
       if (!id) return;
+      const differentVehicle=this.vehicleId!==id;
       this.vehicleId = id;
       let pid = null;
       if (LD.VehicleRegistry && LD.VehicleRegistry.audioProfileFor) pid = LD.VehicleRegistry.audioProfileFor(id);
       else if (PROFILES[id]) pid = id;
       if (!pid || !PROFILES[pid]) pid = this.profileId;
-      const changed = pid !== this.profileId || !this.graph;
+      const changed = differentVehicle || pid !== this.profileId || !this.graph;
       this.profileId = pid;
       this.profile = PROFILES[pid];
       if (changed && this.ctx && this.running) {
@@ -364,17 +365,41 @@
       this.env = { surface: 'asphalt', wetness: 0, rain: 0, crowd: 0, pit: 0 };
     }
 
+    // Synthesised pressure pulses over a four-stroke cycle. Valve timing is
+    // illustrative. The cycle repeats once per two crankshaft revolutions.
+    _combustionWave(ctx,p,layer) {
+      const machine=LD.Fleet?.models.find(v=>v.id===this.vehicleId);
+      const cc=machine?.specs.displacementCc || p.cylinders*420;
+      const bore=Math.sqrt(cc/(p.cylinders*420));
+      const uneven=/V4|crossplane/i.test(machine?.engineType||'');
+      const re=new Float32Array(97), im=new Float32Array(97);
+      for(let h=1;h<re.length;h++){
+        const order=h/p.cylinders;
+        const envelope=Math.exp(-order*(.32+.29*bore)/(layer+1)) /
+          (1+Math.pow((order-(1+layer*.65))*.52,2));
+        for(let j=0;j<p.cylinders;j++){
+          const offset=uneven ? [0,.23,-.12,.09][j%4] : .015*Math.sin(j*2.7);
+          const phase=Math.PI*2*order*(j+offset);
+          const gain=envelope*(1+.16*Math.cos(j*2.4))/p.cylinders;
+          re[h]+=gain*Math.cos(phase);
+          im[h]+=gain*Math.sin(phase);
+        }
+      }
+      return ctx.createPeriodicWave(re,im);
+    }
+
     _buildEngineVoice() {
       if (!this.ctx || !this.graph) return;
       const ctx = this.ctx;
       const p = this.profile;
       const t = ctx.currentTime;
       this.running = true;
+      this.silenced=false;
       this.lastGear = null;
       this.lastThrottle = 0;
 
       const voice = { oscillators: [], layers: [], pops: p.pops || 0 };
-      const dist = this._makeDistortion(p.growl || 0.4);
+      this.shiftUntil=0;
 
       /* Layer timbres: 0 = idle/low, 1 = mid, 2 = high + redline. */
       const layerDefs = [
@@ -382,7 +407,9 @@
         { filt: 'lowpass', freq: p.filterLo * 1.15, Q: 1.5, gain: 0.5, oscs: [['sawtooth', 1.0, 0.6], ['square', 1.5, 0.26], ['triangle', 2.0, 0.2]] },
         { filt: 'bandpass', freq: p.filterHi * 0.6, Q: 1.1, gain: 0.42, oscs: [['sawtooth', 1.0, 0.48], ['sawtooth', 2.0, 0.22]] }
       ];
-      layerDefs.forEach((def) => {
+      if(p.kind!=='electric') layerDefs.forEach((def,index) => {
+        const dist=this._makeDistortion(p.growl||.4);
+        const pulse=this._combustionWave(ctx,p,index);
         const filter = ctx.createBiquadFilter();
         filter.type = def.filt;
         filter.frequency.value = def.freq;
@@ -392,13 +419,14 @@
         filter.connect(dist);
         const oscs = def.oscs.map((o) => {
           const osc = this._osc(o[0], 60 * o[1]);
+          if(o===def.oscs[0])osc.setPeriodicWave(pulse);
           const og = ctx.createGain();
           og.gain.value = p.kind === 'electric' ? 0.0001 : o[2] * def.gain;
           osc.connect(og);
           og.connect(filter);
           osc.start(t);
           voice.oscillators.push(osc);
-          return { osc, gain: og };
+          return { osc, gain: og, harmonic:o[1], pulse:o===def.oscs[0] };
         });
         dist.connect(gain);
         gain.connect(this.buses.engine);
@@ -472,6 +500,7 @@
     _teardownEngineVoice() {
       if (!this.ctx || !this.graph || !this.graph.engine) return;
       const v = this.graph.engine;
+      this.silenceEngine();
       const t = this.ctx.currentTime;
       try {
         v.oscillators.forEach((o) => { if (o.stop) o.stop(t + 0.12); });
@@ -540,6 +569,7 @@
      */
     updateDrive(state) {
       if (!this.ctx || !this.graph || !this.graph.engine) return;
+      this.silenced=false;
       const v = this.graph.engine;
       const p = this.profile;
       const ctx = this.ctx;
@@ -559,28 +589,29 @@
       if (gear != null && this.lastGear != null && gear !== this.lastGear && p.kind !== 'electric') {
         this.shiftCount++;
         const cut = p.seamless ? 0.04 : 0.09;
-        if (v.layers[1]) {
-          v.layers[1].gain.gain.cancelScheduledValues(t);
-          v.layers[1].gain.gain.setTargetAtTime(0.0001, t, 0.01);
-          v.layers[1].gain.gain.setTargetAtTime(0.3, t + cut, 0.03);
-          v.layers[2].gain.gain.cancelScheduledValues(t);
-          v.layers[2].gain.gain.setTargetAtTime(0.0001, t, 0.01);
-          v.layers[2].gain.gain.setTargetAtTime(0.25, t + cut, 0.03);
-        }
+        this.shiftUntil=t+cut;
+        // A short filtered engagement click follows the actual shift edge.
+        const click=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+        click.buffer=this._buildNoise;
+        filter.type='bandpass';
+        filter.frequency.value=gear>this.lastGear?730:510;
+        gain.gain.setValueAtTime(p.seamless?.045:.105,t);
+        gain.gain.exponentialRampToValueAtTime(.0001,t+.07);
+        click.connect(filter);filter.connect(gain);gain.connect(this.buses.engine);
+        click.start(t);click.stop(t+.08);
         this._pop(p.pops * (p.seamless ? 0.35 : 0.7) * (0.5 + throttle * 0.5), false);
       }
       /* --- Overrun: throttle lifted at high rpm → exhaust crackle. --- */
       if (this.lastThrottle > 0.45 && throttle < 0.08 && rpmPct > 0.52 && p.kind !== 'electric') {
         this._pop(p.pops, true);
       }
-      if (throttle > 0.05) this.lastThrottle = throttle;
-      else this.lastThrottle *= 0.85;
+      this.lastThrottle=throttle;
       this.lastGear = gear;
 
       /* --- Fundamental frequency --- */
       const firing = p.kind === 'electric' ? 0 : Math.max(0.4, p.firing);
       let fundamental = p.kind === 'electric' ? (140 + speedPct * 1500) : Math.max(18, (rpm / 60) * firing);
-      if (p.kind !== 'electric' && p.boost) fundamental *= 1.02;
+
 
       /* Layer crossfade weights from rpm fraction. */
       const wLow = clamp(1 - Math.max(0, rpmPct - 0.08) * 3.2, 0, 1);
@@ -594,7 +625,7 @@
       if (p.kind === 'electric') {
         /* Electric: motor whine rises with speed/gear, tiny inverter hum. No pops. */
         const g = v.electric;
-        const f = 220 + speedPct * 2400 + (state.boosting ? 320 : 0);
+        const f = 110 + rpm * .15 + (state.boosting ? 320 : 0);
         g.whine.frequency.setTargetAtTime(f, t, 0.05);
         g.whine2.frequency.setTargetAtTime(f * 1.5, t, 0.05);
         g.gain.gain.setTargetAtTime((0.055 + speedPct * 0.11 + throttle * 0.03) * interiorMul, t, 0.06);
@@ -602,14 +633,14 @@
         if (v.noise) v.noise.gain.gain.setTargetAtTime(0.0001, t, 0.05);
       } else {
         v.layers.forEach((layer, i) => {
-          const w = weights[i];
+          const w = weights[i]*(t<this.shiftUntil?.16:1);
           const target = i === 0
             ? 0.12 * w * loadFactor
             : (i === 1 ? 0.26 * w * loadFactor : 0.24 * w * (0.65 + throttle * 0.55));
           layer.gain.gain.setTargetAtTime(Math.max(0.0001, target * interiorMul), t, 0.045);
           layer.oscs.forEach((o, oi) => {
-            const mult = oi === 0 ? (i === 2 ? 2 : 1) : (oi === 1 ? (i === 1 ? 1.5 : 0.5) : 2);
-            o.osc.frequency.setTargetAtTime(clamp(fundamental * mult * (i === 2 && oi === 1 ? 1 : 1), 20, 9000), t, 0.03);
+            const hz=o.pulse ? rpm/120 : fundamental*o.harmonic;
+            o.osc.frequency.setTargetAtTime(clamp(hz,4,9000),t,.023);
           });
           const lo = p.filterLo || 600, hi = p.filterHi || 4200;
           const cutoff = clamp((lo + (hi - lo) * rpmPct) * (i === 2 ? 0.85 : 1) * (0.82 + throttle * 0.36) * (this.interior ? 0.6 : 1), 90, 9500);
@@ -622,7 +653,7 @@
           v.noise.filter.frequency.setTargetAtTime(clamp(260 + rpmPct * 1350 + throttle * 520, 150, 4200), t, 0.06);
         }
         if (v.turbo) {
-          const boost = throttle * clamp((rpmPct - 0.18) * 2.2, 0, 1);
+          const boost = state.boostPressure ?? throttle * clamp((rpmPct - 0.18) * 2.2, 0, 1);
           v.turbo.gain.gain.setTargetAtTime(Math.max(0.0001, boost * 0.03 * v.turbo.amount * interiorMul), t, 0.08);
           v.turbo.osc.frequency.setTargetAtTime(1500 + rpmPct * 4200 + boost * 900, t, 0.08);
         }
@@ -646,7 +677,7 @@
       const env = this.env;
 
       /* Tyre squeal: slip (0..1) + a little under hard braking. */
-      const squeal = clamp(slip * 1.0 + braking * speedPct * 0.22, 0, 1);
+      const squeal = clamp(slip,0,1)*Math.min(1,speedPct*16);
       this.squealLevel = squeal;
       if (tyre) {
         tyre.gain.gain.setTargetAtTime(Math.max(0.0001, squeal * 0.16), t, 0.06);
@@ -655,13 +686,13 @@
         tyre.osc.frequency.setTargetAtTime(900 + squeal * 520, t, 0.08);
       }
 
-      const surface = env.surface || 'asphalt';
+      const surface = state.surface || env.surface || 'asphalt';
       const wet = (surface === 'wet' || env.wetness > 0.5);
-      const rough = (surface === 'gravel' || surface === 'grass' || surface === 'snow');
+      const rough = (surface === 'curb' || surface === 'gravel' || surface === 'grass' || surface === 'snow');
 
       /* Road + wind noise scale with speed. */
-      g.roadGain.gain.setTargetAtTime(Math.max(0.0001, Math.pow(speedPct, 1.25) * (wet ? 0.24 : 0.14)), t, 0.1);
-      g.roadFilter.frequency.setTargetAtTime(240 + speedPct * 420, t, 0.12);
+      g.roadGain.gain.setTargetAtTime(Math.max(0.0001, Math.pow(speedPct, 1.25) * (wet ? 0.24 : 0.14) + braking*speedPct*.095), t, 0.1);
+      g.roadFilter.frequency.setTargetAtTime(240 + speedPct * 420 + braking*speedPct*900, t, 0.12);
       g.windGain.gain.setTargetAtTime(Math.max(0.0001, Math.pow(speedPct, 2) * (this.interior ? 0.08 : 0.26)), t, 0.12);
       g.windFilter.frequency.setTargetAtTime(560 + speedPct * 900 + (this.interior ? -180 : 0), t, 0.15);
 
@@ -717,6 +748,14 @@
      * list: [{ id, x, z, yaw, speed (m/s), profileId, throttle }]
      * listener: { x, z, yaw, speed, interior }
      */
+    _releaseOpponent(voice) {
+      const t=this.ctx.currentTime;
+      voice.gain.gain.setTargetAtTime(.0001,t,.018);
+      voice.osc.onended=()=>{voice.gain.disconnect();voice.pan?.disconnect();};
+      voice.osc.stop(t+.1);
+      voice.osc2.stop(t+.1);
+    }
+
     updateOpponents(list, listener) {
       if (!this.ctx || !this.buses || !listener) return;
       const ctx = this.ctx;
@@ -728,21 +767,30 @@
         if (!op || op.id == null) return;
         const dx = (op.x || 0) - (listener.x || 0);
         const dz = (op.z || 0) - (listener.z || 0);
-        const dist = Math.hypot(dx, dz);
-        if (dist > 120) return;
+        const dy=(op.y||0)-(listener.y||0);
+        const dist = Math.hypot(dx,dy,dz);
+        if (dist > (this.opponents.has(op.id)?135:120)) return;
         seen.add(op.id);
         let voice = this.opponents.get(op.id);
         const pid = op.profileId && PROFILES[op.profileId] ? op.profileId : 'v8-naturally-aspirated';
+        if (voice && voice.pid!==pid) {
+          this._releaseOpponent(voice);
+          voice=null;
+        }
         if (!voice) {
           const prof = PROFILES[pid];
-          const osc = this._osc('sawtooth', 70);
-          const osc2 = this._osc('square', 35);
+          const osc = this._osc(prof.kind==='electric'?'sine':'sawtooth',70);
+          const osc2 = this._osc(prof.kind==='electric'?'triangle':'square',35);
           const filter = ctx.createBiquadFilter();
           filter.type = 'lowpass';
           filter.frequency.value = prof.filterLo * 1.4;
           const gain = ctx.createGain();
           gain.gain.value = 0.0001;
-          const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+          const pan = ctx.createPanner ? ctx.createPanner() : ctx.createStereoPanner?.();
+          if(pan?.positionX){
+            pan.panningModel='HRTF';
+            pan.rolloffFactor=0; // explicit attenuation below
+          }
           osc.connect(filter); osc2.connect(filter); filter.connect(gain);
           if (pan) { gain.connect(pan); pan.connect(this.buses.engine); } else { gain.connect(this.buses.engine); }
           osc.start(); osc2.start();
@@ -750,34 +798,36 @@
           this.opponents.set(op.id, voice);
         }
         /* Doppler: radial velocity (positive = moving away). */
-        const radial = (dist - voice.prevDist) / Math.max(0.016, Math.min(0.2, (performance.now() - (voice.lastAt || performance.now() - 16)) / 1000));
-        voice.lastAt = performance.now();
-        voice.prevDist = dist;
+        const radial=((op.velocity?.x||0)-(listener.velocity?.x||0))*dx/Math.max(1,dist)
+          +((op.velocity?.z||0)-(listener.velocity?.z||0))*dz/Math.max(1,dist);
         const doppler = clamp(c / (c + radial), 0.72, 1.38);
 
         /* Bearing relative to listener heading. */
         const rel = Math.atan2(dx, dz) - (listener.yaw || 0);
         const pan = clamp(Math.sin(rel) * -1, -1, 1);
-        if (voice.pan) voice.pan.pan.setTargetAtTime(pan, t, 0.05);
+        if (voice.pan?.positionX) {
+          voice.pan.positionX.setTargetAtTime(pan*Math.hypot(dx,dz),t,.04);
+          voice.pan.positionY.setTargetAtTime(dy,t,.04);
+          voice.pan.positionZ.setTargetAtTime(-Math.cos(rel)*Math.hypot(dx,dz),t,.04);
+        } else voice.pan?.pan.setTargetAtTime(pan,t,.04);
 
         const prof = voice.profile;
         const speedPct = clamp((op.speed || 0) / 95, 0, 1.1);
-        const gearFactor = 1 + ((op.gear || 2) - 1) * 0.06;
-        const base = prof.kind === 'electric' ? (160 + speedPct * 1400) : Math.max(28, (prof.idleRpm * 0.35 + speedPct * prof.redlineRpm * 0.55) / 60 * Math.max(1, prof.firing) * gearFactor);
+        const rpm=op.rpm??prof.idleRpm;
+        const base=prof.kind==='electric'?110+rpm*.15:rpm*prof.firing/60;
         const f = clamp(base * doppler, 22, 2200);
         voice.osc.frequency.setTargetAtTime(f, t, 0.06);
         voice.osc2.frequency.setTargetAtTime(f * 0.5, t, 0.06);
         const atten = 1 / (1 + Math.pow(dist / 13, 1.7));
         const interiorCut = listener.interior ? 0.55 : 1;
-        voice.gain.gain.setTargetAtTime(Math.max(0.0001, 0.085 * atten * interiorCut), t, 0.07);
+        voice.gain.gain.setTargetAtTime(Math.max(0.0001, (.017+.048*(op.throttle??.5)) * atten * interiorCut), t, 0.07);
         voice.filter.frequency.setTargetAtTime(clamp((prof.filterLo + speedPct * prof.filterHi) * (listener.interior ? 0.55 : 1), 120, 6000), t, 0.1);
       });
 
       /* Release voices that left the field. */
       this.opponents.forEach((voice, id) => {
         if (!seen.has(id)) {
-          try { voice.osc.stop(t + 0.1); voice.osc2.stop(t + 0.1); } catch (e) { /* ignore */ }
-          try { voice.gain.disconnect(); if (voice.pan) voice.pan.disconnect(); } catch (e) { /* ignore */ }
+          this._releaseOpponent(voice);
           this.opponents.delete(id);
         }
       });
@@ -946,7 +996,12 @@
     }
 
     silenceEngine() {
-      if (!this.ctx) return;
+      if (!this.ctx || this.silenced) return;
+      this.silenced=true;
+      for(const voice of this.opponents.values())
+        voice.gain.gain.setTargetAtTime(.0001,this.ctx.currentTime,.025);
+      for(const name of ['turbo','supercharger'])
+        this.graph?.engine?.[name]?.gain.gain.setTargetAtTime(.0001,this.ctx.currentTime,.025);
       const t = this.ctx.currentTime;
       if (this.graph && this.graph.engine) {
         this.graph.engine.layers.forEach((l) => l.gain.gain.setTargetAtTime(0.0001, t, 0.05));
@@ -977,21 +1032,17 @@
       this.silenceEngine();
       const t = this.ctx.currentTime;
       const g = this.graph;
+      this.graph=null;
+      this.shiftCount=0;
+      this.lastGear=null;
+      this.opponents.forEach(voice=>this._releaseOpponent(voice));
+      this.opponents.clear();
       const stopAll = () => {
         try {
           g.sources.forEach((s) => { if (s.stop) s.stop(); if (s.disconnect) s.disconnect(); });
           if (g.engine) g.engine.oscillators.forEach((o) => { if (o.stop) o.stop(); if (o.disconnect) o.disconnect(); });
         } catch (e) { /* ignore */ }
-        this.opponents.forEach((voice) => {
-          try { voice.osc.stop(); voice.osc2.stop(); voice.gain.disconnect(); if (voice.pan) voice.pan.disconnect(); } catch (e) { /* ignore */ }
-        });
-        this.opponents.clear();
-        if (this.graph === g) {
-          this.graph = null;
-          this.running = false;
-        }
-        this.shiftCount = 0;
-        this.lastGear = null;
+
       };
       /* Let the short shutdown tail play, then release nodes. */
       setTimeout(stopAll, 520);
