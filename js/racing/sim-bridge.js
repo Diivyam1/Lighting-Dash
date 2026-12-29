@@ -119,7 +119,8 @@
     const paintId = Prog.getPaint(vehicleId);
     const paint = Prog.cosmeticColors(paintId);
     if (paint) profile.colors = Object.assign({}, profile.colors, paint);
-    pEnt.profile = profile;
+    pEnt.raceBuild = profile;
+    LD.Setups.apply(app,vehicleId);
     pEnt.totalMass = profile.totalMass;
     applyPaint(app.meshes.get('player'), baseProfile.colors, profile.colors);
 

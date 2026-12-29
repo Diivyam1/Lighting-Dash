@@ -246,7 +246,7 @@
      * Samples progressive analog control inputs for the current simulation tick.
      */
     sample(dt) {
-      const s = this.settings;
+      const s = this.setup || this.settings;
       const gp = this._pollGamepad();
 
       const keyThrottle = this._isDown('throttle') || this.touch.throttle ? 1 : 0;
@@ -290,8 +290,8 @@
         manualTransmission: s.manualTransmission,
         absEnabled: s.absEnabled,
         tcEnabled: s.tcEnabled,
-        ruleset: s.ruleset,
-        ersMode: s.ersMode
+        ruleset: this.settings.ruleset,
+        ersMode: this.settings.ersMode
       };
     }
 

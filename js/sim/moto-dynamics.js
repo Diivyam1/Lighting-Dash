@@ -188,7 +188,7 @@
     let rearDriveForce = driveOut.rearForce;
     let antiWheelieOn = false;
     if (controls.tcEnabled !== false && motoState.wheelieRad > 0.08 && rearDriveForce > 0) {
-      const cut = clamp((motoState.wheelieRad - 0.06) / wheelieLimit, 0, 0.45) * (bikeCfg.antiWheelieDefault || 0.35) * 1.8;
+      const cut = clamp((motoState.wheelieRad - 0.06) / wheelieLimit, 0, 0.45) * (bikeCfg.antiWheelieDefault ?? 0.35) * 1.8;
       rearDriveForce *= (1 - cut);
       antiWheelieOn = true;
     }
@@ -278,7 +278,13 @@
     motoState.tcActive = tcTriggered;
 
     /* Cornering turn rate from lean angle geometry (tan(lean) * g / v). */
-    if (speedAbs > 2.2) {
+    if (controls.player) {
+      // Blend bar steering into lean steering without snapping at walking pace.
+      const low = Math.tan(steerInput * .42) * vFwd / vehicle.wheelbase;
+      const high = Math.tan(motoState.leanRad) * C.GRAVITY / Math.max(speedAbs, 6);
+      const blend = clamp((speedAbs - 2) / 5, 0, 1);
+      body.yawRate += (low + (high-low)*blend - body.yawRate) * -Math.expm1(-dt*10);
+    } else if (speedAbs > 2.2) {
       const targetYawRate = (Math.tan(motoState.leanRad) * C.GRAVITY) / Math.max(speedAbs, 6.0);
       body.yawRate += (targetYawRate - body.yawRate) * Math.min(1, dt * 8.5);
     } else {
