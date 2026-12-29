@@ -136,7 +136,11 @@
       }
     }
 
-    if (!manual && state.gear === -1) throttle = brake * .53;
+    if (!manual && state.gear === -1) {
+      // Hold S to manoeuvre. Taper reverse power approaching 25 km/h and
+      // let W brake immediately, even while the S input is ramping down.
+      throttle = throttle > .12 ? 0 : brake * .44 * clamp((speedMs+7)/2,0,1);
+    }
     const ratio = gearRatioFor(eng, state.gear);
     const totalRatio = Math.abs(ratio) * eng.finalDrive;
     const wheelOmega = Math.abs(speedMs) / Math.max(vehicle.wheelRadius, 0.1);

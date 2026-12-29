@@ -62,6 +62,21 @@ for(const v of Fleet.models){
 }
 console.log('120 wet steering and release scenarios passed across all 40 vehicles');
 
+for (const v of Fleet.models.slice(0,20)) {
+  const w=new Sim.PhysicsWorld(), e=w.spawnVehicle({id:'player',vehicleId:v.id,isPlayer:true});
+  const step=(throttle,brake,seconds)=>{
+    for(let i=0;i<120*seconds;i++)w.advance(1/120,()=>({player:true,steer:0,brake,throttle}));
+  };
+  step(0,1,.4);
+  assert.equal(e.dyn.drivetrain.gear,1);
+  step(0,1,5);
+  assert.equal(e.dyn.drivetrain.gear,-1);
+  assert(e.dyn.forwardSpeedMs< -1 && e.dyn.forwardSpeedMs>= -7.1,v.name);
+  step(1,0,2);
+  assert(e.dyn.forwardSpeedMs>0 && e.dyn.drivetrain.gear>=1,v.name);
+}
+console.log('Automatic reverse hold, speed limit and forward recovery passed for 20 cars');
+
 const tracks=LD.CONFIG.tracks.map(t=>LD.Scene3D.Track3D.buildSpline(t));
 assert.equal(new Set(tracks.map(t=>P.colors[t.def.id])).size,6);
 for(const track of tracks){
