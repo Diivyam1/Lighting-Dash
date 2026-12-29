@@ -138,6 +138,7 @@
         id: 'player', name: 'YOU', isPlayer: true, vehicleId: this.vehicleId,
         x: pSpawn.x, y: pSpawn.y, z: pSpawn.z, yaw: pSpawn.yaw, s: pSpawn.s
       });
+      this.playerEntity.gridSlot = playerSlot;
       /* Restore persisted damage if player didn't repair in Garage yet */
       if (this.damageStore[this.vehicleId]) {
         this.playerEntity.damage = this.damageStore[this.vehicleId];
@@ -154,6 +155,7 @@
           id: 'ai-' + aiIdx, name: ai.name, isPlayer: false, vehicleId: ai.id,
           x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw, s: sp.s
         });
+        ent.gridSlot = slot;
         ent.aiDef = ai;
       }
 
@@ -349,7 +351,7 @@
       if (ds < -L * 0.5) ds += L;
       if (ds > L * 0.5) ds -= L;
       entity.progress.s = currS;
-      if (this.phase === 'racing') {
+      if (this.phase === 'racing' && !entity.progress.finished) {
         entity.progress.dist += Math.max(-5, ds);
         const newLap = Math.floor(Math.max(0, entity.progress.dist) / L);
         if (newLap > entity.progress.lap) {
@@ -426,11 +428,15 @@
         });
 
         /* Compute standings & opponent deltas */
-        const sorted = this.world.entities.slice().sort((a, b) => b.progress.dist - a.progress.dist || Number(a.isPlayer) - Number(b.isPlayer));
+        const session = LD.SimBridge?.getSession();
+        const director = session?.director?.player === this.playerEntity ? session.director : null;
+        const ranks = director?.standings(this.world.entities);
+        const sorted = ranks ? ranks.map(row => this.world.entityMap.get(row.id)) :
+          this.world.entities.slice().sort((a, b) => b.progress.dist - a.progress.dist);
         const playerPos = sorted.indexOf(this.playerEntity) + 1;
-        const speedRef = Math.max(20, this.playerEntity.dyn.speedMs || 25);
         const raceState = {
           phase: this.phase,
+          status: this.phase === 'countdown' ? 'GRID' : undefined,
           countdown: Math.max(0, Math.ceil(this.countdown)),
           lap: Math.min(this.laps, this.playerEntity.progress.lap + 1),
           totalLaps: this.laps,
@@ -450,7 +456,7 @@
             isPlayer: ent.isPlayer,
             color: ent.profile.colors.body,
             posXZ: { x: ent.currPose.x, z: ent.currPose.z },
-            gapSec: (sorted[0].progress.dist - ent.progress.dist) / speedRef
+            gapText: ranks ? director.gapText(ranks[idx],ranks[0],this.raceTime) : undefined
           }))
         };
 

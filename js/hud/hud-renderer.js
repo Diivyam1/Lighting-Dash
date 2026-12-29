@@ -463,9 +463,9 @@
       this.refs.gear.textContent = gearLabel;
       this.refs.gear.classList.toggle('shift-warn', shiftFlash && blinkOn);
       this.refs.gear.classList.toggle('reverse', gearLabel === 'R');
-      const isManual = !!(race.manual || telemetry.manual);
+      const isManual = !!(race.manualTransmission ?? race.manual ?? telemetry.manual);
       const clutchOpen = telemetry.clutch != null && telemetry.clutch < 0.85;
-      this.refs.manualBadge.classList.toggle('hidden', !isManual && !clutchOpen);
+      this.refs.manualBadge.classList.toggle('hidden', !isManual);
       this.refs.manualBadge.textContent = clutchOpen ? 'CLUTCH' : 'MT';
 
       /* Race info (top-left) */
@@ -552,7 +552,8 @@
       /* Context-sensitive: Motorcycle lean angle (ONLY on bikes) */
       this.refs.leanWidget.classList.toggle('hidden', !isBike);
       if (isBike) {
-        const lean = telemetry.leanDeg || 0;
+        // The simulator points down +Z, so positive world roll is left on screen.
+        const lean = -(telemetry.leanDeg || 0);
         const maxLean = Math.max(10, telemetry.maxLeanDeg || 55);
         const rad = clamp(lean / maxLean, -1, 1) * (Math.PI * 0.42);
         const nx = 80 + Math.sin(rad) * 42;

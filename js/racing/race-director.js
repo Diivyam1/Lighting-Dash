@@ -19,6 +19,8 @@
       this.lapLength = (trackData && trackData.length) || 1800;
       this.checkpointSpacing = this.lapLength / CHECKPOINT_COUNT;
       this.states = new Map();
+      this.splits = [];
+      this.lastLeader = null;
       this.raceTime = 0;
       this.nextEliminationAt = this.rules.eliminateEverySec || 0;
       this.events = [];
@@ -29,6 +31,8 @@
     /* ---------- setup ---------- */
     attach(entities, playerEntity) {
       this.states.clear();
+      this.splits.length = 0;
+      this.lastLeader = null;
       const self = this;
       (entities || []).forEach(function (ent) {
         self.states.set(ent.id, {
@@ -68,6 +72,7 @@
       if (phase !== 'racing') return { checkpoints: [], wrongWay: false, eliminated: [], playerEliminated: false };
       this.raceTime = raceTime;
       const out = { checkpoints: [], wrongWay: false, eliminated: [], playerEliminated: false };
+      this.recordSplits(entities, raceTime);
       const L = this.lapLength;
       const self = this;
 
@@ -165,6 +170,39 @@
     }
 
     /* ---------- standings and results ---------- */
+    // Record the first crossing of each 5 m marker, interpolating between
+    // frames. A trailing driver's delta should not jump when they brake.
+    recordSplits(entities, now) {
+      let distance = -Infinity;
+      for (const e of entities || []) {
+        if (!this.isEliminated(e)) distance = Math.max(distance, e.progress?.dist ?? -Infinity);
+      }
+      if (!Number.isFinite(distance)) return;
+      const previous = this.lastLeader;
+      this.lastLeader = {distance, now};
+      const last = Math.min(distance, this.config.laps * this.lapLength);
+      for (let i = this.splits.length; i * 5 <= last; i++) {
+        const f = previous && distance > previous.distance
+          ? Math.max(0, (i * 5 - previous.distance) / (distance - previous.distance)) : 1;
+        this.splits.push(previous ? previous.now + f * (now - previous.now) : now);
+      }
+    }
+
+    gapText(row, leader, now) {
+      if (this.isEliminated(row)) return 'OUT';
+      if (row.finished) {
+        if (row.place === 1) return 'FIN';
+        return '+' + Math.max(0,row.finishTime - leader.finishTime).toFixed(2) + 's';
+      }
+      if (row.place === 1) return 'LEAD';
+      if (row.dist < 0) return '+' + Math.round(leader.dist - row.dist) + 'm';
+      const sample = row.dist / 5, i = Math.floor(sample);
+      const a = this.splits[i], b = this.splits[i+1];
+      if (a == null) return '--';
+      const crossing = b == null ? a : a + (b-a)*(sample-i);
+      return '+' + Math.max(0,now-crossing).toFixed(2) + 's';
+    }
+
     standings(entities) {
       const self = this;
       return (entities || []).slice().sort(function (a, b) {
@@ -175,7 +213,7 @@
         if (pa.finished && pb.finished) return (pa.finishTime || 0) - (pb.finishTime || 0);
         if (pa.finished) return -1;
         if (pb.finished) return 1;
-        return (pb.dist || 0) - (pa.dist || 0);
+        return (pb.dist || 0) - (pa.dist || 0) || (a.gridSlot ?? 0) - (b.gridSlot ?? 0);
       }).map(function (ent, i) {
         return { place: i + 1, id: ent.id, name: ent.name, isPlayer: !!ent.isPlayer, vehicleId: ent.vehicleId, dist: ent.progress.dist || 0, finished: !!ent.progress.finished, finishTime: ent.progress.finishTime };
       });
