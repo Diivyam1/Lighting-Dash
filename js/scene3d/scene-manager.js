@@ -126,6 +126,7 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
           }
           const smaa = new SMAAP.SMAAPass(window.innerWidth, window.innerHeight);
           this.composer.addPass(smaa);
+          this.smaa=smaa;
           this.composer.addPass(new OP.OutputPass());
           this._hasComposer = true;
         } catch (e) {
@@ -136,9 +137,10 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
         this.reflection = LD.Scene3D.PlanarReflection ? new LD.Scene3D.PlanarReflection(this) : null;
         if (this.reflection) this.reflection.setEnabled(false);
         this.detail = null;
-        this.bloomUser = 0.8;
+        this.bloomUser = this.quality.bloom;
 
         this.ready = true;
+        this.resize();
       this._autoLocked = false;
       this._autoFrames = 0;
         this._prefs = prefs;
@@ -235,7 +237,7 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
       if (!this.reflection) return;
       const q = this.quality || {};
       this.reflection.setResolutionScale(q.reflectionScale != null ? q.reflectionScale : 0.6);
-      this.reflection.setUpdateInterval(q.id === 'low' ? 999 : q.id === 'medium' ? 3 : 1);
+      this.reflection.setUpdateInterval(q.id === 'low' ? 999 : q.id === 'medium' ? 3 : q.id === 'high' ? 2 : 1);
       this.reflection.setEnabled(q.reflections !== false && (q.effects || 0) > 0 && q.id !== 'low');
       this.reflection.setWetness(this.identity ? this.identity.wetness : 0);
     }
@@ -253,6 +255,12 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
       if (this.composer) {
         if (pr!==this.effectivePixelRatio) this.composer.setPixelRatio(pr);
         this.composer.setSize(w,h);
+        // Downsample only the wide blur and occlusion buffers. Keep geometry
+        // and the final graded image at the selected render resolution.
+        const scale=q.id==='ultra'?.8:.65;
+        this.bloom?.setSize(Math.ceil(w*pr*scale),Math.ceil(h*pr*scale));
+        this.ssao?.setSize(Math.ceil(w*pr*.55),Math.ceil(h*pr*.55));
+        if(this.smaa)this.smaa.enabled=q.id!=='medium';
       }
       this.effectivePixelRatio = pr;
       if (this.reflection) this.reflection.resize();
@@ -492,9 +500,12 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
         if (perf && perf.fps && perf.fps < 40 && this._autoFrames > 180 && (q.resolutionScale || 1) > 0.6) {
           const next = Math.max(0.6, (q.resolutionScale || 1) - 0.1);
           this._autoLocked = true;
-          this.applyGraphics({ resolutionScale: next });
+          // A temporary GPU adjustment must not rebuild the track or save over the driver's preset.
+          this.quality={...q,resolutionScale:next};
+          this.resize();
         }
       }
+      if(this.bloom)this.bloom.enabled=this.bloomUser>0;
       if (this.reflection) {
         this.reflection.setWetness(this.identity ? this.identity.wetness : 0);
         this.reflection.render();

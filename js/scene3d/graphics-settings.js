@@ -122,6 +122,7 @@
       const resolutionScale = Math.max(0.5, Math.min(1.5, Number(s.resolutionScale) || p.resolutionScale || 1));
       return Object.assign({}, p, {
         resolutionScale: resolutionScale,
+        autoOptimize:s.autoOptimize!==false,
         shadows: s.shadows !== false && p.shadows,
         reflections: s.reflections !== false && p.reflections,
         environmentMap: s.reflections !== false && p.environmentMap,
