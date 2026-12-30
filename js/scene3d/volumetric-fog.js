@@ -63,7 +63,7 @@
       float farFade = 1.0 - smoothstep(120.0, 300.0, dist);
       float heightFactor = clamp(1.0 - (vWorld.y - uGroundY) / max(uFogHeight, 0.1), 0.0, 1.0);
       heightFactor = pow(heightFactor, uHeightFalloff);
-      float distanceFactor = smoothstep(uFogFar, uFogNear, dist);
+      float distanceFactor = 1.0 - smoothstep(uFogNear, uFogFar, dist);
       float weather = uDensityMul;
       float a = uDensity * (0.35 + 1.05 * n) * nearFade * farFade * uOpacity *
                 heightFactor * distanceFactor * weather * (0.65 + 0.35 * (1.0 - uDaylight));
