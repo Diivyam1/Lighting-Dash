@@ -116,6 +116,8 @@
     let elapsed=0, strike=5,flash=0, cursor=0;
     const count=Math.ceil(210*mgr.quality.particles);
     const positions=new Float32Array(count*3).fill(-5000);
+    const velocity=new Float32Array(count*3),life=new Float32Array(count);
+    const emission=new WeakMap();
     const mist=new T.BufferGeometry();
     mist.setAttribute('position',new T.BufferAttribute(positions,3));
     const rgba=new Uint8Array(32*32*4).fill(255);
@@ -126,6 +128,7 @@
     const soft=new T.DataTexture(rgba,32,32);
     soft.needsUpdate=true;
     const spray=new T.Points(mist,new T.PointsMaterial({size:.48,map:soft,color:0xc4d8e7,transparent:true,opacity:.22,depthWrite:false}));
+    spray.name='Tyre spray';
     spray.frustumCulled=false;
     spray.visible=effects && !!id.rain;
     group.add(spray);
@@ -189,20 +192,38 @@
       head.position.set(pos.x+dx*2.6,pos.y+.43,pos.z+dz*2.6);
       head.target.position.set(pos.x+dx*24,pos.y-1,pos.z+dz*24);
       if(spray.visible) {
-        env.sprayCount=0;
-        for(let i=0;i<count;i++)positions[3*i+1]-=dt*1.8;
-        for(const e of motion.field) {
-          if(e.dyn.speedMs<6)continue;
+        // Integrate an existing pool. Fractional emission keeps density independent of FPS.
+        const drag=Math.exp(-4.8*dt);
+        for(let i=0;i<count;i++){
+          if(life[i]<=0)continue;
+          const k=i*3;
+          life[i]-=dt;
+          if(life[i]<=0){positions[k+1]=-5000;continue;}
+          positions[k]+=velocity[k]*dt;positions[k+1]+=velocity[k+1]*dt;positions[k+2]+=velocity[k+2]*dt;
+          velocity[k]*=drag;velocity[k+1]-=dt*7;velocity[k+2]*=drag;
+        }
+        for(const e of motion.field){
+          const speed=e.dyn.speedMs;
+          if(speed<6)continue;
           const {position:a,yaw}=e.body;
           if(Math.hypot(a.x-c.x,a.z-c.z)>95)continue;
           const x=Math.sin(yaw),z=Math.cos(yaw);
-          for(let i=0;i<Math.ceil(150*dt);i++){
-            const side=(Math.random()-.5)*(e.isBike ? .75:2.3),back=e.profile.length*.48+Math.random()*1.5;
-            const k=(cursor++%count)*3;
-            positions[k]=a.x-back*x+side*z;positions[k+1]=a.y+Math.random()*.8-.35;positions[k+2]=a.z-back*z-side*x;
+          const pending=(emission.get(e)||0)+dt*Math.min(195,(speed-5)*4.8)*(e.isBike?.56:1);
+          const n=Math.floor(pending);
+          emission.set(e,pending-n);
+          for(let i=0;i<n;i++){
+            const slot=cursor++%count,k=slot*3;
+            const sign=slot%2?1:-1;
+            const side=sign*(e.isBike?.05:(e.profile.trackWidth||1.6)*.5);
+            const back=e.profile.wheelbase*.5+Math.random()*.37;
+            const outward=sign*(.7+Math.random()*1.7),trail=Math.min(8,speed*.16);
+            positions[k]=a.x-back*x+side*z;positions[k+1]=a.y-(e.rideOffset||.35)+.11;positions[k+2]=a.z-back*z-side*x;
+            velocity[k]=outward*z-trail*x;velocity[k+1]=.8+Math.random()*2;velocity[k+2]=-outward*x-trail*z;
+            life[slot]=.26+Math.random()*.25;
           }
         }
-        for(let i=1;i<positions.length;i+=3)if(positions[i]>pos.y-1)env.sprayCount++;
+        env.sprayCount=0;
+        for(let i=0;i<count;i++)if(life[i]>0)env.sprayCount++;
         mist.attributes.position.needsUpdate=true;
       }
     };

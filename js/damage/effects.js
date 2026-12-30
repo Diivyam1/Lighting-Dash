@@ -265,6 +265,7 @@
         p.size = size * (0.85 + Math.random() * 0.35);
         p.growth = 1.4 + Math.random() * 0.8;
         p.baseOpacity = baseOpacity;
+        p.twist=(Math.random()-.5)*2.6;
         if (p.mesh) {
           p.mesh.visible = true;
           p.mesh.material.color.setHex(color);
@@ -450,9 +451,11 @@
           p.mesh.position.set(p.x, p.y, p.z);
           p.mesh.scale.set(p.size, p.size, 1);
           const visibility=camera?.position ? clamp((camera.position.distanceTo(p.mesh.position)-.6)/2,0,1) : 1;
-          p.mesh.material.opacity = p.baseOpacity * frac * visibility;
+          p.mesh.material.opacity = p.baseOpacity * frac * frac * visibility;
           if (camera && camera.quaternion) {
             p.mesh.quaternion.copy(camera.quaternion);
+            p.mesh.rotateZ(p.twist*(1-frac));
+            p.mesh.scale.x=p.size*(1.33-.26*frac);
           }
         }
       }

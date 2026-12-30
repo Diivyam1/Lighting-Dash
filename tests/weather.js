@@ -35,6 +35,15 @@ for(const def of LD.CONFIG.tracks){
     assert(env.weather.attr.version>0);
     assert(env.weather.pos.every(Number.isFinite));
     assert(track.grip<.9);
+    const player={body:{position:new T.Vector3(0,.4,0),yaw:0},profile:{wheelbase:3,trackWidth:1.7},dyn:{speedMs:35}};
+    const motion={player,field:[player]};
+    for(let j=0;j<6;j++)env.update(1/60,m.camera.position,motion);
+    assert.equal(env.sprayCount,14);
+    const spray=env.group.getObjectByName('Tyre spray');
+    assert(spray.geometry.attributes.position.array.every(Number.isFinite));
+    player.dyn.speedMs=0;
+    for(let j=0;j<40;j++)env.update(1/60,m.camera.position,motion);
+    assert.equal(env.sprayCount,0);
   }else if(preset==='clear'){
     assert.equal(env.weather,null);
     assert.equal(track.grip,1);
