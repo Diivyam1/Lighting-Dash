@@ -192,10 +192,22 @@
       // Surface scales peak force, not the slip angle of the tyre curve.
       maxSteerRad = Math.min(maxSteerRad, lock + (.105 - .055 * assist));
     }
+    // The digital command is already ramped. Avoid a second long delay
+    // at the rack, especially when unwinding into opposite lock.
+    const digital = controls.player && controls.digitalSteer;
+    const lowSpeed = clamp((33-speedAbs)/18,0,1);
+    if (digital) {
+      const mechanical = steerCfg.maxAngleDeg * C.DEG_TO_RAD * speedFactor;
+      maxSteerRad = Math.min(mechanical, maxSteerRad + .025 * lowSpeed);
+    }
     const targetSteer = steerInput * maxSteerRad;
     const rate = Math.abs(steerInput) > Math.abs(carState.steerAngle / Math.max(0.01, maxSteerRad))
       ? steerCfg.rate : steerCfg.returnRate;
-    carState.steerAngle += (targetSteer - carState.steerAngle) * Math.min(1, dt * rate * (controls.player ? (rate === steerCfg.returnRate ? 1.9 : 1.38) : 1));
+    const reversing = targetSteer * carState.steerAngle < 0;
+    const response = digital
+      ? (reversing ? steerCfg.returnRate * 4 : rate * (2.1 + lowSpeed))
+      : rate * (controls.player ? (rate === steerCfg.returnRate ? 1.9 : 1.38) : 1);
+    carState.steerAngle += (targetSteer - carState.steerAngle) * Math.min(1, dt * response);
     if (!steerInput && Math.abs(carState.steerAngle)<1e-5) carState.steerAngle=0;
     const damagedSteer = carState.steerAngle * (1 - .22*Math.abs(dmg.steeringPull || 0));
 
@@ -274,7 +286,7 @@
         Tire.thermalGripMultiplier(w.tempC,vehicle.tire.optimalTempC||85,w.wear) : 1;
       const forces=Tire.contact(w,vehicle.tire,reqLong,slipAngle,surf.grip*(controls.grip??1),
         thermal,1-clamp(dmg.wheelGripLoss?.[w.id]||0,0,.45),vWheelLong,stopForce>0,
-        absEnabled,tcEnabled && driveF!==0,handbrakeOn && !w.isFront);
+        absEnabled,tcEnabled && driveF!==0,handbrakeOn && !w.isFront,0,!!controls.player);
       const slipRatio=forces.slipRatio;
       absTriggered ||= forces.abs;
       tcTriggered ||= forces.tc;
