@@ -23,6 +23,18 @@
       if(Math.abs(near.lat)<edge+clearance)return null;
       return {x,z,y:p.y};
     }
+    // Displace identical vertices identically so neighbouring faces share their seams.
+    function weathered(geo,pine){
+      const pos=geo.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+        const cut=Math.sin(x*17+z*13+y*9)*.064+Math.cos(z*11-x*7)*.048;
+        const r=pine?1+cut*1.6:1+cut;
+        pos.setXYZ(i,x*r+y*(pine?.082:.127),pine?y+cut*(.5-y):y*.92+Math.sin(y*29)*.02+cut*.28,z*r);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
     if(id.props.city){
       const trim=batch('Roof plant',new T.BoxGeometry(),new T.MeshStandardMaterial({color:0x293644,metalness:.55,roughness:.5}));
       const lamps=batch('Skyline lights',new T.BoxGeometry(),new T.MeshBasicMaterial({color:0xffffff}));
@@ -40,7 +52,11 @@
             for(let j=0;j<16;j++)for(let i=0;i<16;i++){
               const frame=i<2||j<3||j===14;
               const k=((y+j)*w+x+i)*4;
-              const f=shade*(j>blind?.56:1)*(i===8?.48:1);
+              // A recessed sill, a ceiling strip and occasional partitions break the lit grid.
+              const divider=(x+y+variant*16)%48===0&&i===11;
+              const sill=j===3?.36:j===4?.74:1;
+              const interior=open&&j<7&&((x+y)%64===0&&i<6||divider);
+              const f=shade*sill*(j>blind?.56:1)*(i===8?.48:1)*(interior?.18:1)*(j===12&&open?1.15:1);
               for(let c=0;c<3;c++)data[k+c]=frame?13+c*3:base[c]*f;
               data[k+3]=255;
             }
@@ -67,6 +83,18 @@
           const {x,y,z}=loc;
           const h=14+rnd()*(city?37:27)+row*rnd()*42;
           const top=y+h;
+          if(row===0){
+            // Podium trim and vertical facade seams reuse the rooftop equipment batch.
+            const angleX=Math.cos(yaw),angleZ=-Math.sin(yaw);
+            const offset=-s*(w*.5+.04);
+            for(const fraction of [.18,.52,.84]){
+              trim(x+angleX*offset,y+fraction*h,z+angleZ*offset,.26,.22,d+.18,yaw,0x9baebd);
+            }
+            trim(x,y+3.65,z,w+.66,.32,d+.74,yaw,0xc3cdd4);
+            for(const dz of [-.32,.32]){
+              trim(x+angleX*offset+Math.sin(yaw)*d*dz,y+h*.5,z+angleZ*offset+Math.cos(yaw)*d*dz,.31,h,.24,yaw);
+            }
+          }
           const levels=Math.ceil((top+2)/43);
           for(let level=0;level<levels;level++){
             const dy=(top+2)/levels;
@@ -85,7 +113,7 @@
       }
     } else {
       const ice=id.props.ice,mesa=id.props.scrub;
-      const stone=batch('Escarpments',new T.DodecahedronGeometry(.5,1),
+      const stone=batch('Escarpments',weathered(new T.DodecahedronGeometry(.5,1),false),
         new T.MeshStandardMaterial({flatShading:true,roughness:.94}),true);
       for(let i=0;i<samples.length;i+=Math.max(3,Math.round(4/density))) {
         const p=samples[i];
@@ -97,12 +125,12 @@
           const base=mesa?0x994730:ice?0x526477:0x504940;
           const yaw=rnd()*6;
           stone(q.x,q.y-10,q.z,width,h+20,width*.8,yaw,base);
-          if(ice || mesa)stone(q.x,q.y+h*.36,q.z,width*.8,h*.33,width*.63,yaw,ice?0xe2ebf8:0xc47351);
+          if(ice || mesa)stone(q.x,q.y+h*.36,q.z,width*.8,h*.33,width*.63,yaw,ice?0xc2d5e5:0xae7152);
         }
       }
       if (id.props.trees){
         const trunk=batch('Pine trunks',new T.CylinderGeometry(.34,.55,1,6),new T.MeshStandardMaterial({color:0x513d30}));
-        const pine=batch('Pine boughs',new T.ConeGeometry(1,1,9),new T.MeshStandardMaterial({flatShading:true}),true);
+        const pine=batch('Pine boughs',weathered(new T.ConeGeometry(1,1,9,2, true),true),new T.MeshStandardMaterial({flatShading:true}),true);
         for(let i=0;i<samples.length;i++){
           const p=samples[i];
           for(let j=0;j<Math.ceil(4*density);j++){
@@ -113,7 +141,7 @@
             const tint=ice?0x274746:rnd()>.5?0x26452d:0x415529;
             for(let l=0;l<3;l++){
               const r=h*(.206-l*.041);
-              pine(q.x,q.y+h*(.4+.19*l),q.z,r,h*.46,r,rnd()*6,ice&&l===2?0xb4cbd6:tint);
+              pine(q.x,q.y+h*(.4+.19*l),q.z,r,h*.46,r,rnd()*6,ice&&l===2?0xabbdcc:tint);
             }
           }
         }

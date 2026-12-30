@@ -23,6 +23,13 @@ for(const def of LD.CONFIG.tracks){
   const landmark=env.identity.props.city?'Glass offices 0':'Escarpments';
   assert(env.group.getObjectByName(landmark)?.count>0,landmark);
   assert(m.trackGroup.getObjectByName('Asphalt').material.map);
+  for(const name of ['Roof plant','Glass offices 0','Escarpments','Pine boughs']){
+    const obj=env.group.getObjectByName(name);
+    if(!obj)continue;
+    assert(obj.instanceMatrix.array.every(Number.isFinite),name);
+    assert(obj.geometry.attributes.position.array.every(Number.isFinite),name);
+    assert(obj.geometry.attributes.normal.array.every(Number.isFinite),name);
+  }
   if(preset==='storm'){
     assert.equal(env.weather.kind,'rain');
     assert(env.weather.attr.version>0);
