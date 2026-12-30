@@ -8,6 +8,15 @@ global.document={createElement:()=>({
 })};
 require('../js/scene3d/pbr-textures.js');
 (async()=>{
+  require('../js/audio/audio-director.js');
+  const {roadMix}=LD.AudioStream;
+  const parked=roadMix(0,1,true,1,0,false);
+  assert.equal(parked.road+parked.wind+parked.surface,0);
+  const wet=roadMix(.7,1,false,.3,0,false);
+  assert(wet.surface>roadMix(.7,0,false,.3,0,false).surface);
+  assert(wet.wind>roadMix(.7,1,false,.3,0,true).wind);
+  assert(wet.cutoff<roadMix(.7,1,false,.3,1,true).cutoff);
+  console.log('Stationary, cabin, braking and wet tyre audio responses passed');
   const T=await import('../vendor/three.module.js');
   require('../js/vehicles/garage-model.js');
   const fs=require('node:fs');

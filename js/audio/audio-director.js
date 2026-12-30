@@ -73,6 +73,22 @@
     muted: false, musicEnabled: false
   };
 
+  // Warmer low-speed tyre rumble gives way to spray hiss as the tread sheds water.
+  // Keep ambient rain separate: a parked car cannot make tyre or wind noise.
+  function roadMix(speed,water,rough,slip,brake,cabin) {
+    const v=clamp(speed,0,1.2), spray=clamp(water,0,1);
+    const rolling=Math.pow(v,1.18);
+    const air=cabin?.37:1;
+    return {
+      road:rolling*(.138+.064*spray+brake*.084),
+      cutoff:230+v*(430+720*brake+205*slip),
+      wind:v*v*air*.224,
+      gust:440+v*(850+slip*210)-(cabin?135:0),
+      surface:v*(rough?.31:spray*(.11+.05*slip))*air,
+      frequency:rough?420+v*710:1650+v*1820
+    };
+  }
+
   class AudioDirector {
     constructor() {
       this.ctx = null;
@@ -690,17 +706,14 @@
       const wet = (surface === 'wet' || env.wetness > 0.5);
       const rough = (surface === 'curb' || surface === 'gravel' || surface === 'grass' || surface === 'snow');
 
-      /* Road + wind noise scale with speed. */
-      g.roadGain.gain.setTargetAtTime(Math.max(0.0001, Math.pow(speedPct, 1.25) * (wet ? 0.24 : 0.14) + braking*speedPct*.095), t, 0.1);
-      g.roadFilter.frequency.setTargetAtTime(240 + speedPct * 420 + braking*speedPct*900, t, 0.12);
-      g.windGain.gain.setTargetAtTime(Math.max(0.0001, Math.pow(speedPct, 2) * (this.interior ? 0.08 : 0.26)), t, 0.12);
-      g.windFilter.frequency.setTargetAtTime(560 + speedPct * 900 + (this.interior ? -180 : 0), t, 0.15);
-
-      /* Surface: gravel / grass / snow / wet hiss. */
-      const surfaceGain = rough ? (0.1 + speedPct * 0.34) : (wet ? 0.05 + speedPct * 0.16 : 0.0001);
-      g.surfaceGain.gain.setTargetAtTime(Math.max(0.0001, surfaceGain), t, 0.08);
-      g.surfaceFilter.frequency.setTargetAtTime(rough ? (520 + speedPct * 520) : 3200, t, 0.1);
-      g.surfaceFilter.Q.value = rough ? 0.8 : 3.5;
+      const mix=roadMix(speedPct,wet?Math.max(.55,env.wetness||0):env.wetness||0,rough,slip,braking,this.interior);
+      g.roadGain.gain.setTargetAtTime(Math.max(.0001,mix.road),t,.1);
+      g.roadFilter.frequency.setTargetAtTime(mix.cutoff,t,.12);
+      g.windGain.gain.setTargetAtTime(Math.max(.0001,mix.wind),t,.12);
+      g.windFilter.frequency.setTargetAtTime(mix.gust,t,.15);
+      g.surfaceGain.gain.setTargetAtTime(Math.max(.0001,mix.surface),t,.08);
+      g.surfaceFilter.frequency.setTargetAtTime(mix.frequency,t,.1);
+      g.surfaceFilter.Q.setTargetAtTime(rough?.8:1.75,t,.12);
 
       /* Weather + crowd. */
       const rainTarget = env.rain ? (0.09 + env.rain * 0.12) : (wet ? 0.02 : 0.0001);
@@ -1098,6 +1111,7 @@
   }
 
   const Stream = {
+    roadMix,
     PROFILES: PROFILES,
     AudioDirector: AudioDirector,
     DEFAULT_SETTINGS: DEFAULT_SETTINGS
