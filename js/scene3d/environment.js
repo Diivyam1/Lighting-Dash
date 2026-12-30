@@ -433,25 +433,8 @@
         }
       }
 
-      /* ---------- Puddles on wet surfaces ---------- */
-      if (identity.wetness > 0.3 && n && quality.reflections !== false) {
-        const count = Math.max(3, Math.round(9 * density));
-        const puddleMat = new THREE.MeshStandardMaterial({
-          color: '#0a1626', roughness: 0.04, metalness: 0.92, transparent: true, opacity: 0.72, envMapIntensity: 1.7
-        });
-        for (let k = 0; k < count; k++) {
-          const sp = samples[Math.floor(rnd() * n)];
-          const lat = (rnd() * 2 - 1) * (rhw - 2.5);
-          const r = 1.1 + rnd() * 2.4;
-          const p = new THREE.Mesh(new THREE.CircleGeometry(r, 14), puddleMat);
-          p.rotation.x = -Math.PI / 2;
-          p.scale.set(1.6, 1, 0.8);
-          p.position.set(sp.x + sp.nx * lat, sp.y + 0.035, sp.z + sp.nz * lat);
-          group.add(p);
-          env.puddles.push(p);
-        }
-      }
-
+      // WetSheen already generates puddles on the actual graded road mesh.
+      // Flat, depth-writing discs cut through slopes and occlude the guide.
       /* ---------- Wet road look ---------- */
       if (sceneMgr.trackGroup) {
         const wet = identity.wetness;
@@ -461,9 +444,9 @@
           if (!o.isMesh || !o.material || !o.material.color) return;
           if (o.name === 'Asphalt') {
             env.lighting=o.userData.lighting;
-            o.material.roughness = Math.max(0.12, 0.78 - wet * 0.62);
-            o.material.metalness = 0.1 + wet * 0.5;
-            o.material.envMapIntensity = 0.5 + wet;
+            o.material.roughness = 0.78 - wet * 0.28;
+            o.material.metalness = 0.1 * (1 - wet);
+            o.material.envMapIntensity = 0.5 + wet * 0.2;
             o.material.needsUpdate = true;
           }
         });

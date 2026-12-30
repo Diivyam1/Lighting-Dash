@@ -55,7 +55,10 @@
           ink=mix(ink,vec3(1.,.025,.012),red);
           float v=fract(data.y/pitch+edge*.246);
           float arrow=smoothstep(.12,.18,v)*(1.-smoothstep(.51,.58,v));
-          float alpha=(.22+.72*arrow)*(1.-smoothstep(.70,1.,edge));
+          // Dark backing keeps the chevrons readable on sunlit pavement.
+          float backing=smoothstep(.045,.115,v)*(1.-smoothstep(.59,.67,v));
+          ink=mix(vec3(.012,.021,.032),ink,max(1.-backing,arrow)*(1.-smoothstep(.74,.89,edge)));
+          float alpha=(.29+.69*backing)*(1.-smoothstep(.89,1.,edge));
           gl_FragColor=vec4(ink,alpha*fade*mix(1.,max(red,lift),brakingOnly));
           #include <colorspace_fragment>
         }`
@@ -87,7 +90,11 @@
       chip.hidden=app.phase!=='racing' || (!cue && mode==='braking');
       const mph=settings.unit==='mph';
       const target=Math.round(envelope.targets[i]*(mph?2.23694:3.6));
-      const text=['LINE','LIFT','BRAKE'][cue]+'   /   '+target+(mph?' MPH':' KM/H');
+      const input=player._lastControls;
+      const steer=Math.round(-(input?.steer||0)*100);
+      const readout=input && !app.spectatorTarget ?
+        '   /   '+(steer<0?'L':steer>0?'R':'C')+' '+Math.abs(steer)+'%  BRK '+Math.round(input.brake*100)+'%' : '';
+      const text=['LINE','LIFT','BRAKE'][cue]+'   /   '+target+(mph?' MPH':' KM/H')+readout;
       if(chip.textContent!==text) {
         chip.textContent=text;
         chip.style.color=[tint,'#ffc35b','#ff8075'][cue];

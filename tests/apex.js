@@ -145,6 +145,9 @@ console.log('240 dry/wet vehicle and track pairs passed, including the finish-li
   const update=LD.RacingLine.mount(mgr,track), mesh=mgr.trackGroup.children[0];
   update(app);
   assert(mesh.visible&&!chip.hidden&&chip.textContent.includes('KM/H'));
+  e._lastControls={steer:-.65,brake:.31};
+  update(app);
+  assert(chip.textContent.includes('R 65%  BRK 31%'));
   const limits=mesh.geometry.getAttribute('limits');
   assert.equal(limits.getX(0),limits.getX(track.count*2));
   const version=limits.version;

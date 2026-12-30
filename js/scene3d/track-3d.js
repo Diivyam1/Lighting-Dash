@@ -332,7 +332,7 @@
           float stripe=lateral-.73+(grain-.75)*.09;
           float glint=exp(-stripe*stripe*95.-longitudinal*longitudinal*13.);
           totalEmissiveRadiance+=vec3(.84,.9,1.)*lampState.x*grain*
-            (.15*pool+lampState.y*.74*glint*grain);`);
+            (.15*pool+lampState.y*.36*glint*grain);`);
     };
     const shoulders = {glacier:0xc1ced6,desert:0xaf7352,dawn:0x717744,sunset:0x786943};
     const shoulderHex = shoulders[trackData.def.theme] || 0x3c4147;
@@ -441,7 +441,10 @@
           refl+=.25*(texture2D(tReflection,uv+vec2(0.,blur)).rgb+texture2D(tReflection,uv-vec2(0.,blur)).rgb);
           vec3 viewDir=normalize(cameraPosition-vWorld);
           float fres=pow(1.-clamp(abs(dot(normalize(vNormal),viewDir)),0.,1.),3.);
-          float alpha=uWetness*(.15+.47*fres)*(.29+.71*pools)*border;
+          // Compress HDR highlights before blending so reflected lamps cannot drive bloom.
+          float peak=max(refl.r,max(refl.g,refl.b));
+          refl/=1.+peak;
+          float alpha=uWetness*(.10+.31*fres)*(.29+.71*pools)*border;
           gl_FragColor=vec4(refl+vec3(.17,.22,.29)*ring*nearMask,alpha);
         }
       `,
@@ -457,7 +460,7 @@
       sheen.geometry.computeVertexNormals();
     }
     sheen.name = 'WetSheen';
-    sheen.renderOrder = 2;
+    sheen.renderOrder = 1;
     sheen.castShadow = false;
     sheen.receiveShadow = false;
     sheen.visible = false;

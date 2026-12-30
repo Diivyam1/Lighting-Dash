@@ -12,6 +12,7 @@ const T=await import('../vendor/three.module.js');
 const m={THREE:T,scene:new T.Scene(),ground:new T.Group(),sun:new T.DirectionalLight(),hemi:new T.HemisphereLight(),rim:new T.DirectionalLight(),camera:new T.PerspectiveCamera(),quality:{effects:1,particles:1,reflections:true,propDensity:.4}};
 m.scene.fog=new T.FogExp2(0x123456,.002);
 for(const def of LD.CONFIG.tracks){
+ m.bloom={};
  const track=LD.Scene3D.Track3D.buildSpline(def);
  m.trackGroup=LD.Scene3D.Track3D.buildMeshes(T,track);
  for(const preset of ['local','storm','clear']){
@@ -20,6 +21,13 @@ for(const def of LD.CONFIG.tracks){
   for(let i=0;i<120;i++)env.update(.05,m.camera.position,{field:[]});
   assert(Number.isFinite(m.sun.intensity) && Number.isFinite(m.sun.position.y));
   assert.equal(m.ground.visible,def.id!=='aurora-coast');
+  if(preset==='storm'){
+    const road=m.trackGroup.getObjectByName('Asphalt').material;
+    assert(road.roughness>=.5 && road.metalness<.05);
+    assert(m.bloom.strength<.21);
+    assert(m.trackGroup.getObjectByName('WetSheen').renderOrder<2);
+    assert.equal(env.puddles.length,0);
+  }
   const landmark=env.identity.props.city?'Glass offices 0':'Escarpments';
   assert(env.group.getObjectByName(landmark)?.count>0,landmark);
   assert(m.trackGroup.getObjectByName('Asphalt').material.map);
