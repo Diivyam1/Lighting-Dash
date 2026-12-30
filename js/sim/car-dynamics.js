@@ -106,23 +106,6 @@
     const steerInput = clamp(controls.steer || 0, -1, 1);
     const speedFactor = 1 / (1 + Math.pow(speedAbs / 28, 1.35) * steerCfg.speedSensitive);
     let maxSteerRad = steerCfg.maxAngleDeg * C.DEG_TO_RAD * speedFactor;
-    // A full keyboard command requests usable cornering lock at speed.
-    // The tyre slip allowance keeps the rack responsive on long sweeping bends.
-    const assist = controls.player && !controls.handbrake ? controls.stability ?? .75 : 0;
-    const grip = (controls.grip ?? 1) * (carState.offroad ? .55 : 1);
-    const loadG = carState.downforceN / (vehicle.mass * C.GRAVITY);
-    const lateralLimit = C.GRAVITY * vehicle.tire.peakMu * grip * (.95 + .55 * loadG);
-    if (controls.player) {
-      const lock = Math.atan2(vehicle.wheelbase * lateralLimit, speedAbs * speedAbs);
-      maxSteerRad = Math.min(maxSteerRad, lock + (.105 - .055 * assist) * grip);
-    }
-    const targetSteer = steerInput * maxSteerRad;
-    const rate = Math.abs(steerInput) > Math.abs(carState.steerAngle / Math.max(0.01, maxSteerRad))
-      ? steerCfg.rate : steerCfg.returnRate;
-    carState.steerAngle += (targetSteer - carState.steerAngle) * Math.min(1, dt * rate * (controls.player ? (rate === steerCfg.returnRate ? 1.9 : 1.38) : 1));
-    if (!steerInput && Math.abs(carState.steerAngle)<1e-5) carState.steerAngle=0;
-    const damagedSteer = carState.steerAngle * (1 - .22*Math.abs(dmg.steeringPull || 0));
-
     /* --- 2. DRS flap (Formula 1 only, above 140 km/h with throttle open) --- */
     const wantDrs = aeroCfg.drsAvailable && controls.drs && controls.throttle > 0.5 && vFwd > 38 && Math.abs(steerInput) < 0.35;
     carState.drsActive = wantDrs;
@@ -150,7 +133,7 @@
     const latTransferF = latTransfer * 0.54;
     const latTransferR = latTransfer * 0.46;
 
-    let offroadCount = 0;
+    let offroadCount = 0, surfaceGrip = 0, rolling = 0, drag = 0;
     for (let i = 0; i < 4; i++) {
       const w = carState.wheels[i];
       const wx = body.position.x + rightX * w.localX + fwdX * w.localZ;
@@ -159,6 +142,12 @@
       const ray = bridge.raycastGround(wx, mountY, wz, susp.restLength + vehicle.wheelRadius, groundQuery);
       w.grounded = ray.hit;
       w.surface = ray.surface;
+      const surface = C.SURFACES[w.surface] || C.SURFACES.asphalt;
+      surfaceGrip += surface.grip;
+      if (w.grounded) {
+        rolling += surface.rollMul;
+        drag += surface.dragAdd;
+      }
       if (ray.surface === 'grass' || ray.surface === 'gravel') offroadCount++;
 
       w.prevCompression = w.compression;
@@ -187,6 +176,28 @@
       const load = baseLoad + latSign * (w.isFront ? latTransferF : latTransferR) + arbForce * 0.35 + cornerSusp;
       w.normalLoad = w.grounded ? Math.max(0, load) : 0;
     }
+
+    // A full keyboard command requests usable cornering lock at speed.
+    // The tyre slip allowance keeps the rack responsive on long sweeping bends.
+    const assist = controls.player && !controls.handbrake ? controls.stability ?? .75 : 0;
+    // Filter grip over the contact transition, not a binary off-road flag.
+    const meanGrip = surfaceGrip * .25;
+    carState.surfaceGrip = (carState.surfaceGrip ?? meanGrip) +
+      (meanGrip - (carState.surfaceGrip ?? meanGrip)) * -Math.expm1(-dt * 10);
+    const grip = (controls.grip ?? 1) * carState.surfaceGrip;
+    const loadG = carState.downforceN / (vehicle.mass * C.GRAVITY);
+    const lateralLimit = C.GRAVITY * vehicle.tire.peakMu * grip * (.95 + .55 * loadG);
+    if (controls.player) {
+      const lock = Math.atan2(vehicle.wheelbase * lateralLimit, speedAbs * speedAbs);
+      // Surface scales peak force, not the slip angle of the tyre curve.
+      maxSteerRad = Math.min(maxSteerRad, lock + (.105 - .055 * assist));
+    }
+    const targetSteer = steerInput * maxSteerRad;
+    const rate = Math.abs(steerInput) > Math.abs(carState.steerAngle / Math.max(0.01, maxSteerRad))
+      ? steerCfg.rate : steerCfg.returnRate;
+    carState.steerAngle += (targetSteer - carState.steerAngle) * Math.min(1, dt * rate * (controls.player ? (rate === steerCfg.returnRate ? 1.9 : 1.38) : 1));
+    if (!steerInput && Math.abs(carState.steerAngle)<1e-5) carState.steerAngle=0;
+    const damagedSteer = carState.steerAngle * (1 - .22*Math.abs(dmg.steeringPull || 0));
 
     /* --- 5. Drivetrain & differential --- */
     const driveOut = DT.stepDrivetrain(carState.drivetrain, vehicle, {
@@ -301,9 +312,8 @@
     carState.tcActive = tcTriggered;
 
     /* Rolling resistance + aero drag + surface drag */
-    const avgSurf = C.SURFACES[carState.wheels[0].surface] || C.SURFACES.asphalt;
-    const rollRes = vehicle.mass * C.GRAVITY * vehicle.tire.rollCrr * avgSurf.rollMul;
-    const extraDrag = avgSurf.dragAdd * vehicle.mass * 0.8;
+    const rollRes = vehicle.mass * C.GRAVITY * vehicle.tire.rollCrr * rolling * .25;
+    const extraDrag = drag * .25 * vehicle.mass * 0.8;
     const signFwd = Math.abs(vFwd) > 0.05 ? Math.sign(vFwd) : 0;
     sumFx -= signFwd * (dragAero + rollRes + extraDrag);
 
