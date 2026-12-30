@@ -9,6 +9,21 @@ global.document={createElement:()=>({
 require('../js/scene3d/pbr-textures.js');
 (async()=>{
   const T=await import('../vendor/three.module.js');
+  require('../js/vehicles/garage-model.js');
+  const fs=require('node:fs');
+  const ids=new Set();
+  for(const name of fs.readdirSync('assets/vehicles').filter(x=>x.endsWith('.glb'))){
+    const bytes=fs.readFileSync('assets/vehicles/'+name);
+    for(const def of JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12))).materials){
+      const src=new T.MeshStandardMaterial({name:def.name});
+      const m=LD.GarageModel.finishFor(T,src);
+      assert.notEqual(m,src);assert.equal(m.name,def.name);
+      assert(m.metalness<=1 && m.roughness>=0);
+      if(def.name==='Enamel'||def.name==='Smoke')assert(m.clearcoat>.9);
+      ids.add(def.name);
+    }
+  }
+  console.log('Checked',ids.size,'surface types across fleet');
   const track=LD.Scene3D.Track3D.buildSpline(LD.CONFIG.tracks[0]);
   const group=LD.Scene3D.Track3D.buildMeshes(T,track);
   const {map,roughnessMap,normalMap}=group.getObjectByName('Asphalt').material;

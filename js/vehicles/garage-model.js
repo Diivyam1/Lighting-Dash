@@ -1,6 +1,27 @@
 /* Shared loader for the rotating studio and on-track cars. */
 (function () {
   const cache = new Map();
+  // Clone each GLB finish so garage paint and damage never mutate the cached source.
+  function finishFor(T,source){
+    const kind=source.name;
+    if(kind==='Enamel'||kind==='Smoke'){
+      const mat=new T.MeshPhysicalMaterial();
+      T.MeshStandardMaterial.prototype.copy.call(mat,source);
+      mat.defines={STANDARD:'',PHYSICAL:''};
+      const paint=kind==='Enamel';
+      mat.clearcoat=paint?.94:1;
+      mat.clearcoatRoughness=paint?.105:.047;
+      mat.roughness=paint?.325:.16;
+      mat.metalness=paint?.32:.03;
+      mat.ior=paint?1.49:1.52;
+      return mat;
+    }
+    const mat=source.clone();
+    const settings={Titanium:[.83,.38],Forged:[.78,.28],Graphite:[.34,.48],
+      Slick:[.015,.79],Intake:[.06,.87],Anodised:[.75,.34],Trim:[.22,.46]}[kind];
+    if(settings)[mat.metalness,mat.roughness]=settings;
+    return mat;
+  }
   async function load(T, id, racing = false) {
     const vehicle = LD.Fleet.models.find(v => v.id === id);
     if (!vehicle) return LD.Scene3D.VehicleMeshes.build(T,LD.Sim.VEHICLES.get(id));
@@ -22,16 +43,7 @@
     model.traverse(o => {
       if (!o.isMesh) return;
       o.castShadow = o.receiveShadow = true;
-      if (o.material.name === 'Enamel') {
-        const finish = new T.MeshPhysicalMaterial();
-        T.MeshStandardMaterial.prototype.copy.call(finish,o.material);
-        finish.defines = {STANDARD:'',PHYSICAL:''};
-        finish.clearcoat=.95;
-        finish.clearcoatRoughness=.115;
-        finish.roughness=.31;
-        finish.metalness=.47;
-        o.material=finish;
-      } else o.material = o.material.clone();
+      o.material=finishFor(T,o.material);
       const mat = o.material;
       mat.side = T.DoubleSide;
       if (mat.name === 'Enamel') {
@@ -65,8 +77,8 @@
       for (let i=0;i<64*128;i++) {
         const x=Math.abs((i%64+.5)/32-1),z=Math.abs(((i>>6)+.5)/64-1);
         const chassis=Math.exp(-6*(x**3+z**4));
-        const tyre=Math.exp(-42*((x-(bike?0:p.trackWidth/w))**2+(z-p.wheelbase/h)**2));
-        rgba[4*i+3]=Math.min(232,194*chassis+156*tyre);
+        const tyre=Math.exp(-78*((x-(bike?0:p.trackWidth/w))**2+(z-p.wheelbase/h)**2));
+        rgba[4*i+3]=Math.min(232,168*chassis+218*tyre);
       }
       const map=new T.DataTexture(rgba,64,128);
       map.magFilter=map.minFilter=T.LinearFilter;
@@ -81,7 +93,8 @@
     }
     if (racing && bike) {
       const suit = new T.MeshStandardMaterial({color:0x151923,roughness:.54});
-      const helmet = new T.MeshStandardMaterial({color:vehicle.preview.bodyColor,metalness:.32});
+      const helmet = new T.MeshPhysicalMaterial({color:vehicle.preview.bodyColor,metalness:.25,roughness:.35,clearcoat:.92});
+      const visor = new T.MeshPhysicalMaterial({color:0x172538,metalness:.47,roughness:.1,clearcoat:1});
       const limb = (from,to,r,material=suit) => {
         const a=new T.Vector3(...from), b=new T.Vector3(...to), axis=b.clone().sub(a);
         const part=new T.Mesh(new T.CapsuleGeometry(r,axis.length(),4,10),material);
@@ -91,7 +104,10 @@
       };
       limb([0,.89,-.21],[0,1.13,.16],.155);
       limb([0,1.23,.285],[0,1.24,.285],.149,helmet);
-      limb([-.062,1.227,.398],[.062,1.227,.398],.049);
+      limb([-.076,1.227,.39],[.076,1.227,.39],.052,visor);
+      // Padded racing hump between the shoulders and a raised collar.
+      limb([0,1.073,-.116],[0,1.188,.031],.096,helmet);
+      limb([-.119,1.11,.132],[.119,1.11,.132],.068,suit);
       for (const s of [-1,1]) {
         const elbow=[s*.29,.919,.131], knee=[s*.243,.565,.133];
         limb([s*.13,1.14,.15],elbow,.069);
@@ -114,5 +130,5 @@
     }
     return {root,contact,bodyGroup,exterior,lights,bodyPanels,wheels,originalPositions:new Map(),garage:true,dispose};
   }
-  LD.GarageModel = {load};
+  LD.GarageModel = {load,finishFor};
 })();
