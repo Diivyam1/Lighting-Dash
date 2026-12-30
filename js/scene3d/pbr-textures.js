@@ -127,12 +127,16 @@
             + vnoise(x * 6.5, y * 6.5, seed + 41) * 0.28;
           grain = Math.max(0, Math.min(1.4, grain));
           patch = fbm(u * 3.5, v * 3.5, seed + 71, 4, 2.03, 0.5);
-          wear = Math.exp(-Math.pow((u - 0.5) * 3.4, 2)) * (0.35 + 0.65 * fbm(u * 2.2, v * 2.2, seed + 97, 3, 2.1, 0.5));
+          // Two polished wheel paths on each half of the carriageway.
+          const lane=Math.abs(u-.5)-.235-.007*Math.sin(v*2*Math.PI);
+          const path=Math.abs(lane)-.044;
+          wear=Math.exp(-path*path*1800)*(.58+.42*patch);
+          const seam=Math.exp(-Math.pow(280*(u-.496-.004*Math.sin(v*12.566)),2));
           detail = vnoise(x * 23.0, y * 23.0, seed + 131);
-          hgt = 0.42 * grain + 0.34 * patch + 0.18 * wear + 0.06 * detail;
-          const value = 66 + (grain - 0.7) * 34 + wear * 16 + (patch - 0.5) * 14;
+          hgt = 0.42 * grain + 0.34 * patch + 0.11 * wear + 0.09 * detail - .12*seam;
+          const value = 89 + (grain - 0.7) * 40 - wear * 15 + (patch - 0.5) * 21 - seam*22;
           base = Math.max(0.18, Math.min(1, value / 255));
-          rough = 0.74 - wear * 0.13 + (grain - 0.7) * 0.055;
+          rough = 0.83 - wear * 0.24 - seam*.18 + (grain - 0.7) * 0.055;
         } else if (kind === 'grass') {
           grain = vnoise(x * 0.16, y * 0.16, seed + 5)
             + vnoise(x * 1.1, y * 1.1, seed + 29) * 0.6

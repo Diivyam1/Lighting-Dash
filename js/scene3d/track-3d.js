@@ -276,8 +276,10 @@
     aggregate.anisotropy = 4;
     aggregate.repeat.y = Math.round(trackData.length/8)*4/n;
     aggregate.needsUpdate = true;
-    const roadTint = (typeof pal.light.road === 'number') ? pal.light.road : 0x555960;
-    const repeatY = Math.max(1, Math.round(trackData.length / 42));
+    // Albedo already contains grey aggregate. Avoid multiplying by a second dark road colour.
+    const roadTint = 0xeff1f2;
+    // Ribbon V reaches n/4 at the finish. Close a whole number of asphalt tiles.
+    const repeatY = Math.max(1, Math.round(trackData.length / 22)) * 4 / n;
     let roadSet = null;
     if (hasPBR) {
       try { roadSet = pbr.getAsphalt(THREE, renderer, { tint: roadTint, seed: (trackData.def.seed || 1) + 11, repeatY: repeatY }); }
@@ -330,7 +332,7 @@
           float stripe=lateral-.73+(grain-.75)*.09;
           float glint=exp(-stripe*stripe*95.-longitudinal*longitudinal*13.);
           totalEmissiveRadiance+=vec3(.84,.9,1.)*lampState.x*grain*
-            (.083*pool+lampState.y*.38*glint*grain*grain);`);
+            (.15*pool+lampState.y*.74*glint*grain);`);
     };
     const shoulders = {glacier:0xc1ced6,desert:0xaf7352,dawn:0x717744,sunset:0x786943};
     const shoulderHex = shoulders[trackData.def.theme] || 0x3c4147;
@@ -420,21 +422,26 @@
         void main() {
           vec2 road=vWorld.xz;
           vec2 grain=texture2D(uMap,vUv*uMapRepeat).rg;
-          float pools=smoothstep(-.65,.65,sin(dot(road,vec2(.57,.31)))+.55*sin(road.y*1.8+sin(road.x)));
-          vec2 grid=road*1.8;
+          float relief=texture2D(uMap,road*.057).r;
+          float pools=smoothstep(-.64,.76,sin(dot(road,vec2(.57,.31)))+.55*sin(road.y*1.8+sin(road.x))+(relief-.11)*3.);
+          float track=abs(abs(vUv.x-.5)-.235);
+          pools*=1.-.62*exp(-pow(abs(track-.044)*31.,2.));
+          vec2 grid=road*3.2;
           float seed=fract(sin(dot(floor(grid),vec2(71.2,39.5)))*1743.42);
-          float age=fract(uTime*1.7+seed*7.);
+          float age=fract(uTime*(1.35+seed)+seed*7.);
           vec2 p=fract(grid)-.35-.3*vec2(seed,fract(seed*8.));
           float d=length(p);
-          float ring=(1.-smoothstep(.005,.04,abs(d-age*.27)))*(1.-age)*uRain;
+          float ring=(1.-smoothstep(.005,.045,abs(d-age*.31)))*(1.-age)*uRain*pools*smoothstep(.37,.56,seed);
           float nearMask=1.-smoothstep(10.,38.,length(cameraPosition-vWorld));
           vec2 uv=vReflectionClip.xy/max(vReflectionClip.w,.0001)*.5+.5+nearMask*((grain-.5)*.004+p*ring*.055);
           vec2 edge=min(uv,1.-uv);
           float border=smoothstep(.0,.045,min(edge.x,edge.y));
-          vec3 refl=texture2D(tReflection,clamp(uv,0.,1.)).rgb;
+          float blur=.0007+.005*(1.-pools)*nearMask;
+          vec3 refl=texture2D(tReflection,clamp(uv,0.,1.)).rgb*.5;
+          refl+=.25*(texture2D(tReflection,uv+vec2(0.,blur)).rgb+texture2D(tReflection,uv-vec2(0.,blur)).rgb);
           vec3 viewDir=normalize(cameraPosition-vWorld);
           float fres=pow(1.-clamp(abs(dot(normalize(vNormal),viewDir)),0.,1.),3.);
-          float alpha=uWetness*(.22+.47*fres)*(.33+.67*pools)*border;
+          float alpha=uWetness*(.15+.47*fres)*(.29+.71*pools)*border;
           gl_FragColor=vec4(refl+vec3(.17,.22,.29)*ring*nearMask,alpha);
         }
       `,

@@ -78,7 +78,8 @@
         this.sun.shadow.camera.right = 70;
         this.sun.shadow.camera.top = 70;
         this.sun.shadow.camera.bottom = -70;
-        this.sun.shadow.bias = -0.0006;
+        this.sun.shadow.bias = -0.00035;
+        this.sun.shadow.normalBias=.026;
         this.rim = new THREE.DirectionalLight('#22e3ff', 0.55);
         this.rim.position.set(-90, 60, -110);
         this.scene.add(this.sun.target);
@@ -141,8 +142,7 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
 
         this.ready = true;
         this.resize();
-      this._autoLocked = false;
-      this._autoFrames = 0;
+        this._slowSeconds=0;
         this._prefs = prefs;
         return true;
       } catch (err) {
@@ -177,6 +177,7 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
       if (settingsPatch) GS.set(settingsPatch);
       const q = GS.resolve();
       this.quality = q;
+      this._slowSeconds=0;
       if (!this.ready) return q;
       const T = this.THREE;
       try {
@@ -448,7 +449,8 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
         const delta=pose.yaw-this.boomYaw;
         this.boomYaw=pose.yaw-Math.atan2(Math.sin(delta),Math.cos(delta))*(1-damp);
         const grade=-(entity.roadPitch||0);
-        const desiredFov=(p.camera.chaseFov||66)+pace*5;
+        const speedBlend=pace*pace*(3-2*pace);
+        const desiredFov=(p.camera.chaseFov||66)+speedBlend*5;
         if(Math.abs(this.camera.fov-desiredFov)>.02) {
           this.camera.fov+=(desiredFov-this.camera.fov)*damp;
           this.camera.updateProjectionMatrix();
@@ -470,8 +472,7 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
 
     resetSamples() {
       this._perf = {last:0,smoothedMs:16.7,frames:0,fps:0,total:0,worst:0};
-      this._autoFrames = 0;
-      this._autoLocked = false;
+      this._slowSeconds=0;
     }
 
     // Sample camera visibility only when the developer panel is open.
@@ -487,24 +488,35 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
       return count;
     }
 
+    // Respond to persistent overload only. Loading gaps and isolated spikes
+    // do not change the settings stored for the next race.
+    adaptQuality(ms) {
+      const q=this.quality;
+      if(!q || q.autoOptimize===false || !ms || ms>180)return;
+      this._slowSeconds=Math.max(0,(this._slowSeconds||0)+(ms>21?ms:-2*ms)/1000);
+      if(this._slowSeconds<3)return;
+      this._slowSeconds=0;
+      if(q.shadows && this.sun && q.shadowMapSize>1024){
+        const size=q.shadowMapSize/2;
+        const shadow=this.sun.shadow;
+        shadow.mapSize.set(size,size);
+        shadow.map?.dispose();shadow.map=null;
+        this.quality={...q,shadowMapSize:size};
+      }else if(this.reflection?.enabled && this.reflection.updateInterval<3){
+        this.reflection.setUpdateInterval(this.reflection.updateInterval+1);
+      }else if(q.resolutionScale>.65){
+        this.quality={...q,resolutionScale:Math.max(.65,q.resolutionScale-.1)};
+        this.resize();
+      }
+    }
+
     render() {
       if (!this.ready) return;
       const started=performance.now();
       const info=this.renderer.info;
       info.autoReset=false;
       info.reset();
-      const q = this.quality || {};
-      if (q.autoOptimize !== false && !this._autoLocked) {
-        this._autoFrames++;
-        const perf = this._perf;
-        if (perf && perf.fps && perf.fps < 40 && this._autoFrames > 180 && (q.resolutionScale || 1) > 0.6) {
-          const next = Math.max(0.6, (q.resolutionScale || 1) - 0.1);
-          this._autoLocked = true;
-          // A temporary GPU adjustment must not rebuild the track or save over the driver's preset.
-          this.quality={...q,resolutionScale:next};
-          this.resize();
-        }
-      }
+      this.adaptQuality(this._perf.current||0);
       if(this.bloom)this.bloom.enabled=this.bloomUser>0;
       if (this.reflection) {
         this.reflection.setWetness(this.identity ? this.identity.wetness : 0);

@@ -50,7 +50,7 @@
     renderer = new T.WebGLRenderer({alpha:true,antialias:true,canvas:$('show-car')});
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
     renderer.toneMapping=T.ACESFilmicToneMapping;
-    renderer.toneMappingExposure=1.32;
+    renderer.toneMappingExposure=1.19;
     scene=new T.Scene();
     camera=new T.PerspectiveCamera(31,1,.05,60);
     rig=new T.Group();
@@ -58,7 +58,7 @@
     // Softbox highlights on the clearcoat.
     const studio = new T.Scene();
     studio.background=new T.Color(0x232b3b);
-    for (const [x,y,z,w,h,color,power] of [[-4,4,4,7,2,0xffffff,3],[4,2,-4,10,1,0x91ccff,4],[0,5,0,3,5,0xffffff,2],[-4,1,-3,3,2,0xff8244,1]]) {
+    for (const [x,y,z,w,h,color,power] of [[-4,4,4,7,2,0xffffff,3],[4,2,-4,10,1,0xb6dcff,3.3],[0,5,0,3,5,0xffffff,2],[-4,1,-3,3,2,0xffad84,.72]]) {
       const lamp=new T.DirectionalLight(color,power);
       lamp.position.set(x,y,z);
       scene.add(lamp);
@@ -70,7 +70,20 @@
     const pmrem = new T.PMREMGenerator(renderer);
     scene.environment=pmrem.fromScene(studio,.03).texture;
     pmrem.dispose();
-    const floor=new T.Mesh(new T.CircleGeometry(3.4,128),new T.MeshStandardMaterial({color:0x333c48,metalness:.65,roughness:.38}));
+    for(const box of studio.children){box.geometry.dispose();box.material.dispose();}
+    // Directional brushed-metal variation on the turntable, generated once.
+    const grain=new Uint8Array(256*256*4);
+    for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+      const r=Math.hypot(x-127.5,y-127.5);
+      const value=Math.round(192+18*Math.sin(r*2.1)+14*Math.cos(r*.61+x*.04));
+      grain.set([value,value,value,255],4*(y*256+x));
+    }
+    const brushed=new T.DataTexture(grain,256,256);
+    brushed.generateMipmaps=true;
+    brushed.minFilter=T.LinearMipmapLinearFilter;
+    brushed.magFilter=T.LinearFilter;
+    brushed.needsUpdate=true;
+    const floor=new T.Mesh(new T.CircleGeometry(3.4,128),new T.MeshStandardMaterial({color:0x333c48,metalness:.68,roughness:.54,roughnessMap:brushed}));
     floor.rotation.x=-Math.PI/2;
     floor.position.y=-.022;
     scene.add(floor);

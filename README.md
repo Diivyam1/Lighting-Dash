@@ -2,6 +2,15 @@
 
 Race cars and motorcycles in WebGL, or pick **Classic 2D** for the original arcade game. All 40 machines in the 3D garage are available from the start.
 
+## Realism pass
+
+Run `node tools/offline.js Lighting-Dash-realistic.html` to package the local game with its vehicles, renderer and audio. Open the resulting HTML directly for guest play. Use the server below for accounts.
+
+- Road albedo and roughness now share four worn tyre paths and a centre seam. The texture repeats approximately every 22 metres. Rain darkens the surface, breaks up reflections and produces short-lived spray from the rear axle.
+- The sky, terrain and paint respond to weather. The studio has a brushed platform. Painted panels, smoked glass, slicks, intake recesses and forged metal use separate finishes.
+- F8 displays frame statistics. With automatic optimization enabled, sustained overload reduces shadow resolution, then mirror frequency and finally drawing resolution without modifying the saved preset. The earlier benchmark in the QA report predates these changes.
+- `node tests/realism.js` measures generated asphalt buffers, checks fleet finish names, simulates frame pressure and checks tyre and wind audio parameters. These tests do not measure GPU frame rate or final screen brightness.
+
 ## Driver accounts and live telemetry
 
 Use **Node.js 24** and run `node server.js` from the repository root. Open [localhost:3001](http://localhost:3001). No package installation is required. The server creates and migrates SQLite at `~/.lighting-dash/players.sqlite`. Override the path with `LD_DATABASE` before startup if needed. Keep the database outside the web directory.
@@ -10,7 +19,7 @@ Select **Sign in** and then **New driver? Create account**. Each driver has a se
 
 Press **F8** in a 3D race to toggle live frame, physics, rendering, particle and memory statistics. Low is the best starting point for 60 FPS on the tested laptop. Higher presets add wet-road reflections, bloom, fog and grading. Ultra adds ambient occlusion.
 
-See [setup, migrations, performance comparison, test coverage and licenses](docs/DRIVER_AND_RENDERING_QA.md). Run `npm test` with npm installed, or run the six Node scripts listed in package.json individually.
+See [setup, migrations, performance comparison, test coverage and licenses](docs/DRIVER_AND_RENDERING_QA.md). Run `npm test` with npm installed, or run the seven Node scripts listed in package.json individually.
 
 ## Phase 4.1 driving notes
 
