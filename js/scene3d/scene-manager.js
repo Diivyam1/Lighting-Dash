@@ -398,6 +398,30 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
       }
     }
 
+    // Constrain the whole boom, including the inside of curved barriers.
+    // Shift inward along local normals instead of moving through the vehicle.
+    _clearBoom(entity,pose,baseY,height,distance,cinematic) {
+      const track=this.trackData;
+      if(!track?.findNearest || !track.barrierHalfWidth)return 0;
+      const eye=this.camera.position;
+      const hint=Math.round((entity.progress?.s||0)*track.count/track.length)%track.count;
+      let correction=0;
+      const probes=cinematic?4:1;
+      for(let i=1;i<=probes;i++){
+        const t=i/probes;
+        const x=pose.x+(eye.x-pose.x)*t,z=pose.z+(eye.z-pose.z)*t;
+        const {lat,sample,y}=track.findNearest(x,z,hint);
+        const shift=Math.max(0,Math.abs(lat)-track.barrierHalfWidth+.45+.9*t)/t;
+        eye.x-=Math.sign(lat)*sample.nx*shift;
+        eye.z-=Math.sign(lat)*sample.nz*shift;
+        correction+=shift;
+        if(i===probes)eye.y=Math.max(eye.y,y+1.55);
+      }
+      const gap=Math.hypot(eye.x-pose.x,eye.z-pose.z);
+      eye.y=Math.max(eye.y,baseY+height+Math.max(0,distance-gap)*.55-1);
+      return Math.min(1,correction/2);
+    }
+
     /**
      * Positions camera smoothly for CHASE, COCKPIT or HOOD views, applying impact shake offset.
      */
@@ -431,13 +455,13 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
       } else if (this.cameraMode === CAM.CINEMATIC) {
         const dist = (p.camera.chaseDist || 6.0) * 1.6;
         const h = (p.camera.chaseHeight || 2.3) * 1.4;
-        const lx = pose.x - sinY * dist * 0.3;
-        const lz = pose.z - cosY * dist * 0.3;
         const cx = pose.x - sinY * dist + sx * 0.3;
         const cy = baseGroundY + h + sy * 0.3;
         const cz = pose.z - cosY * dist + sz * 0.3;
         this.camera.position.set(cx, cy, cz);
-        this.camera.lookAt(lx, baseGroundY + 0.6, lz);
+        const blocked=this._clearBoom(entity,pose,baseGroundY,h,dist,true);
+        const behind=dist*.3*(1-blocked);
+        this.camera.lookAt(pose.x-sinY*behind,baseGroundY+.6,pose.z-cosY*behind);
       } else {
         // Smooth the boom direction, never the vehicle's translation. Otherwise
         // the car recedes by an extra 10 m at speed and clips the lens in reverse.
@@ -457,21 +481,7 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
         }
         this.camera.position.set(pose.x-Math.sin(this.boomYaw)*dist+sx,
           baseGroundY+h-dist*grade+sy,pose.z-Math.cos(this.boomYaw)*dist+sz);
-        // A car returning from the shoulder can put the boom behind the
-        // catch fence. Keep the lens inside the local wall and above crests.
-        let look=7+pace*4;
-        const track=this.trackData;
-        if(track?.findNearest && track.barrierHalfWidth){
-          const eye=this.camera.position;
-          const hint=Math.round((entity.progress?.s||0)*track.count/track.length)%track.count;
-          const {lat,sample,y}=track.findNearest(eye.x,eye.z,hint);
-          const inset=Math.max(0,Math.abs(lat)-track.barrierHalfWidth+1.35);
-          eye.x-=Math.sign(lat)*sample.nx*inset;
-          eye.z-=Math.sign(lat)*sample.nz*inset;
-          const gap=Math.hypot(eye.x-pose.x,eye.z-pose.z);
-          eye.y=Math.max(eye.y,y+1.55,baseGroundY+h+Math.max(0,dist-gap)*.55-1);
-          look*=1-Math.min(1,inset/2);
-        }
+        const look=(7+pace*4)*(1-this._clearBoom(entity,pose,baseGroundY,h,dist,false));
         this.camera.lookAt(pose.x+sinY*look,baseGroundY+(entity.isBike?1:.9)+grade*look,pose.z+cosY*look);
       }
 

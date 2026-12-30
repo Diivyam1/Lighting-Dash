@@ -104,13 +104,17 @@
 
   // Invert the rising branch of the tyre curve once per contact. A force
   // utilisation of 50% does not mean the wheel is spinning 50% faster.
-  function contact(w,tire,request,angle,surface,thermal,damage,speed,braking,abs,tc,locked,camber=0) {
+  function contact(w,tire,request,angle,surface,thermal,damage,speed,braking,abs,tc,locked,camber=0,reserveCornering=false) {
     const capacity=w.normalLoad*tire.peakMu*surface*thermal*damage*
       clamp(1.06-.06*w.normalLoad/3500,.86,1.08);
     const demand=Math.abs(request)/Math.max(1,capacity);
     const brakingTorque=braking && request*speed<0;
     const lateral=magicFormula(angle,tire.B*.92,tire.C*.98,tire.E);
-    const reserve=Math.sqrt(Math.max(.25,1-.72*lateral*lateral));
+    // Player car TC reserves the measured lateral demand during power-on
+    // recovery. Keep braking, unassisted driving and bike calibration separate.
+    const reserve=reserveCornering && !brakingTorque && tc
+      ? Math.sqrt(Math.max(0,1-lateral*lateral))
+      : Math.sqrt(Math.max(.25,1-.72*lateral*lateral));
     const regulated=!locked && (brakingTorque ? abs && Math.abs(speed)>2 : tc && request*speed>=0);
     const limit=regulated ? .95*reserve : 1;
     const use=Math.min(limit,demand);

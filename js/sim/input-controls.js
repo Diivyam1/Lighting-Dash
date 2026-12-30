@@ -285,7 +285,7 @@
       const target = digitalSteer ? keySteer : analog;
       // Sensitivity changes time to lock. A key always retains full authority.
       const recenter = !target || target * this.steerVal < 0;
-      const rate = recenter ? 19 : (keySteer ? 6.4 : 15) * s.steerSensitivity;
+      const rate = recenter ? (digitalSteer ? 32 : 19) : (keySteer ? 11 : 15) * s.steerSensitivity;
       this.steerVal += (target - this.steerVal) * -Math.expm1(-dt * rate);
       if (!target && Math.abs(this.steerVal) < .001) this.steerVal = 0;
 
@@ -299,7 +299,7 @@
       return {
         throttle: clamp(this.throttleVal, 0, 1),
         brake: clamp(this.brakeVal, 0, 1),
-        player: true, stability: s.stability,
+        player: true, stability: s.stability, digitalSteer: !!digitalSteer,
         steer: clamp(this.steerVal, -1, 1),
         handbrake: this._isDown('handbrake') || !!this.touch.handbrake || !!(gp && gp.handbrake),
         clutch: this._isDown('clutch'),
