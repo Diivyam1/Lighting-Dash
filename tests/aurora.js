@@ -61,3 +61,38 @@ for(const side of [-1,1]){
     assert(Math.abs(step.offset)<7.5);
   }
 }
+(async()=>{
+  const T=await import('../vendor/three.module.js');
+  const mgr=Object.assign(Object.create(LD.Scene3D.SceneManager.prototype),{
+    ready:true,trackData:track,camera:new T.PerspectiveCamera(58,16/9,.1,900),
+    cameraMode:LD.Sim.CONSTANTS.CAMERA_MODE.CINEMATIC
+  });
+  function check(p){
+    const pos=p.body.position;
+    const pose={...pos,yaw:p.body.yaw};
+    mgr.updateCamera(p,pose,null,1/60);
+    const eye=mgr.camera.position;
+    mgr.camera.updateMatrixWorld();
+    const car=new T.Vector3(pos.x,pos.y,pos.z).project(mgr.camera);
+    assert(Math.abs(car.x)<.85 && Math.abs(car.y)<.85 && car.z<1);
+    for(let i=1;i<=12;i++){
+      const t=i/12;
+      const q=track.query(pos.x+(eye.x-pos.x)*t,pos.z+(eye.z-pos.z)*t);
+      assert(q.barrierDist>.4,'camera ray crosses fence '+q.barrierDist);
+    }
+  }
+  for(let i=0;i<track.count;i+=11)for(const side of [-1,1]){
+    const {p}=setup(0,side*9.5,i,-side*.85);
+    p.progress.s=track.samples[i].s;
+    check(p);
+  }
+  const {p,drive}=setup(0,-7,0,.32);
+  p.dyn.drivetrain.gear=-1;
+  drive('WD',65);
+  assert(p.dyn.forwardSpeedMs<0);
+  check(p);
+  drive('S',145);
+  assert(p.dyn.speedMs<.3);
+  check(p);
+  console.log('Aurora cinematic sightlines, manual reverse and stop passed');
+})().catch(err=>{console.error(err);process.exitCode=1});
