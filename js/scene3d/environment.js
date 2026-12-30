@@ -119,6 +119,10 @@
         ctx.fillStyle=sample()>.42?'#dbecff':'#ffd598';
         ctx.fillRect(x,64-height,3,1);
       }
+      // Broken bands reflect along curved panels without a second live camera.
+      ctx.fillStyle=id.rain?'rgba(205,222,238,.37)':'rgba(255,246,229,.56)';
+      for(const [x,y,w,h] of [[6,34,43,4],[68,41,14,3],[115,26,53,7],[197,44,31,3]])
+        ctx.fillRect(x,y,w,h);
       const tex = new THREE.CanvasTexture(cv);
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;

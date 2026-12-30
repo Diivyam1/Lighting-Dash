@@ -67,7 +67,8 @@
             (pow(spot,25.)*.32+pow(spot,390.)*1.2+smoothstep(.99976,.99982,spot)*3.);
           vec3 cell=floor(d*260.);
           float seed=fract(sin(dot(cell,vec3(12.76,27.51,18.2)))*4387.91);
-          float star=1.-smoothstep(.06,.33,length(fract(d*260.)-.5));
+          float size=.12+.24*seed*seed;
+          float star=1.-smoothstep(.025,size,length(fract(d*260.)-.5));
           color+=vec3(.9,.92,1.)*max(0.,seed-.983)*80.*star*(1.-daylight)*visibility*f;
           if(d.y>.008) {
             vec2 point=d.xz*2.5/(.075+d.y)+vec2(wind,-wind*.32);
@@ -77,7 +78,10 @@
             float lining=smoothstep(.76,.995,spot)*(1.-cover);
             vec3 grey=mix(lowColor,vec3(.40,.51,.64),daylight*.75);
             vec3 lit=mix(grey*.52,vec3(.88,.91,.97),daylight*visibility);
-            vec3 clouds=mix(lit,grey*.56,smoothstep(.48,.93,density));
+            float silver=pow(spot,12.)*4.*cover*(1.-cover);
+            vec3 clouds=mix(lit,grey*.48,smoothstep(.46,.90,density));
+            clouds+=tint*silver*.37*visibility;
+            clouds*=mix(.73,1.,smoothstep(.01,.36,d.y));
             color=mix(color,clouds+tint*lining*(.45+daylight),cover*.96);
           }
           // Distant atmospheric layers are locked to the horizon in world space.
@@ -88,9 +92,11 @@
               vec2 uvR=bearing*(6.+depth*3.)+18.*depth;
               float ridge=layers(uvR);
               float h=(.07+ridge*.33-depth*.082)*terrain;
-              vec3 rock=mix(lowColor,topColor,.28)*(.71-.23*depth);
+              vec3 rock=mix(lowColor,topColor,.28)*(.86-.34*depth);
+              float ridgeLight=.5+.5*dot(bearing,sunRay.xz);
+              rock*=vec3(.86,.95,1.)+vec3(.34,.22,.13)*ridgeLight;
               float snow=smoothstep(.225,.28,h)*smoothstep(.9,1.,terrain);
-              vec3 face=mix(rock,vec3(.7,.79,.88)*(.21+.69*daylight),snow);
+              vec3 face=mix(rock,mix(vec3(.32,.48,.69),vec3(.94,.91,.84),ridgeLight)*(.19+.76*daylight),snow);
               face*=.88+.27*noise2(uvR*9.);
               color=mix(color,face,(1.-smoothstep(h-.004,h,d.y))*smoothstep(-.09,.065,d.y));
             }
@@ -125,6 +131,7 @@
     group.add(spray);
     const phase={'neon-bay':.7,'midnight-city':.82,'sunset-ridge':.43,'aurora-coast':.04,'red-mesa':.3,'glacier-pass':.14}[id.id]??0;
     const night=new T.Color(id.skyTop), noon=new T.Color(0x307aca);
+    const nightKey=new T.Color(0xadc9fa);
     const warm=new T.Color(0xffac73),cloud=new T.Color(0x94adc8);
     const twilight=new T.Color(0x162844).lerp(new T.Color(id.skyMid),.24);
     const mistColor=new T.Color(0xbed4e6);
@@ -136,7 +143,9 @@
       const solar=mode==='day'?1:mode==='night'?-1:Math.sin((elapsed/210+phase)*Math.PI*2);
       const day=Math.max(0,Math.min(1,.5+solar*1.3));
       const angle=mode==='cycle'?(elapsed/210+phase)*Math.PI*2:mode==='night'?4.22:1.09;
-      sunRay.set(Math.cos(angle),.09+.76*Math.abs(Math.sin(angle)),.4).normalize();
+      // Keep a usable shadow direction after sunset, with a lower key on the ridge.
+      const elevation=mode==='day'&&id.id==='sunset-ridge'?.31:.105+.74*Math.abs(Math.sin(angle));
+      sunRay.set(Math.cos(angle),elevation,.4).normalize();
       sky.material.uniforms.daylight.value=day;
       mgr.sun.position.copy(c).addScaledVector(sunRay,220);
       mgr.sun.target.position.copy(c);
@@ -157,17 +166,22 @@
       horizon.copy(twilight).lerp(mistColor,day).lerp(cloud,id.rain*day*.72).lerp(warm,sunset*.82).multiplyScalar(1+flash);
       mgr.scene.fog.color.copy(horizon);
       mgr.hemi.color.copy(horizon).lerp(cloud,.55);
-      mgr.hemi.intensity=1.12+day*.81+flash*1.8;
+      const overcast=id.rain*(.6+.4*day);
+      mgr.hemi.intensity=1.24+day*.67+overcast*.37+flash*1.8;
+      mgr.hemi.groundColor.set(id.props.ice?0x8da4bb:id.props.scrub?0x855643:0x393948);
+      if(mgr.scene.fog)mgr.scene.fog.density=(.00165+.00145*overcast+.0006*sunset)
+        *(id.fogDensityMul||1)*(mgr.quality.fogDensityMul||1);
       env.daylight=day;
       if (mgr.bloom) {
-        mgr.bloom.threshold=.91+day*.52;
+        mgr.bloom.threshold=1.06+day*.47;
         const userBloom=mgr.bloomUser!=null?mgr.bloomUser:.8;
         mgr.bloom.strength=userBloom*(.42-day*.16);
       }
       mgr.rim.intensity=1.28-day*.64;
       mgr.rim.color.set(0xb7dcff);
       mgr.sun.intensity=(1.32+day*1.85)*(1-id.rain*.62)+flash*3;
-      mgr.sun.color.set(0xfff5de).lerp(warm,sunset*.32);
+      mgr.sun.color.set(0xfff5de).lerp(warm,Math.max(sunset*.55,day*(1-sunRay.y)*.36))
+        .lerp(cloud,overcast*.46).lerp(nightKey,(1-day)*.78);
       mgr.scene.environmentIntensity=.83+day*.2;
       if(!p)return;
       const dx=Math.sin(p.yaw),dz=Math.cos(p.yaw), pos=p.position;
