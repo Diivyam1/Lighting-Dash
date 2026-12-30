@@ -5,7 +5,7 @@
   "description": "Lighting Dash — a neon car and bike racing game for the browser. No dependencies.",
   "scripts": {
     "start": "node server.js",
-    "test": "node tests/realism.js && node tests/accounts.js && node tests/phase41.js && node tests/apex.js && node tests/race-controls.js && node tests/storm.js && node tests/weather.js",
+    "test": "node tests/wet-bends.js && node tests/realism.js && node tests/accounts.js && node tests/phase41.js && node tests/apex.js && node tests/race-controls.js && node tests/storm.js && node tests/weather.js",
     "offline": "node tools/offline.js",
     "train": "node tools/train-drivers.js"
   },

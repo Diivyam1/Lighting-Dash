@@ -141,10 +141,25 @@ console.log('240 dry/wet vehicle and track pairs passed, including the finish-li
       assert(gap>car.length/2 && gap<car.camera.chaseDist+1);
     }
   }
+  for(const circuit of tracks)for(const side of [-1,1]){
+    mgr.trackData=circuit;
+    const a=circuit.samples[0],yaw=Math.atan2(a.tx,a.tz)-side*.85;
+    const pose={x:a.x+side*10*a.nx,z:a.z+side*10*a.nz,y:a.y+car.height*.5,yaw};
+    mgr.boomYaw=yaw;
+    mgr.updateCamera(e,pose,null,1/60);
+    const eye=mgr.camera.position;
+    assert(circuit.query(eye.x,eye.z).barrierDist>1);
+    mgr.camera.updateMatrixWorld();
+    const screen=new T.Vector3(pose.x,a.y+.9,pose.z).project(mgr.camera);
+    assert(Math.abs(screen.x)<.8 && Math.abs(screen.y)<.8);
+  }
   const track=tracks[0];
   const update=LD.RacingLine.mount(mgr,track), mesh=mgr.trackGroup.children[0];
   update(app);
   assert(mesh.visible&&!chip.hidden&&chip.textContent.includes('KM/H'));
+  e._lastControls={steer:-.65,brake:.31};
+  update(app);
+  assert(chip.textContent.includes('R 65%  BRK 31%'));
   const limits=mesh.geometry.getAttribute('limits');
   assert.equal(limits.getX(0),limits.getX(track.count*2));
   const version=limits.version;

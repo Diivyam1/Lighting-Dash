@@ -457,7 +457,21 @@ this.composer.addPass(new RP.RenderPass(this.scene, this.camera));
         }
         this.camera.position.set(pose.x-Math.sin(this.boomYaw)*dist+sx,
           baseGroundY+h-dist*grade+sy,pose.z-Math.cos(this.boomYaw)*dist+sz);
-        const look=7+pace*4;
+        // A car returning from the shoulder can put the boom behind the
+        // catch fence. Keep the lens inside the local wall and above crests.
+        let look=7+pace*4;
+        const track=this.trackData;
+        if(track?.findNearest && track.barrierHalfWidth){
+          const eye=this.camera.position;
+          const hint=Math.round((entity.progress?.s||0)*track.count/track.length)%track.count;
+          const {lat,sample,y}=track.findNearest(eye.x,eye.z,hint);
+          const inset=Math.max(0,Math.abs(lat)-track.barrierHalfWidth+1.35);
+          eye.x-=Math.sign(lat)*sample.nx*inset;
+          eye.z-=Math.sign(lat)*sample.nz*inset;
+          const gap=Math.hypot(eye.x-pose.x,eye.z-pose.z);
+          eye.y=Math.max(eye.y,y+1.55,baseGroundY+h+Math.max(0,dist-gap)*.55-1);
+          look*=1-Math.min(1,inset/2);
+        }
         this.camera.lookAt(pose.x+sinY*look,baseGroundY+(entity.isBike?1:.9)+grade*look,pose.z+cosY*look);
       }
 

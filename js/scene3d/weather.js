@@ -176,9 +176,9 @@
         *(id.fogDensityMul||1)*(mgr.quality.fogDensityMul||1);
       env.daylight=day;
       if (mgr.bloom) {
-        mgr.bloom.threshold=1.06+day*.47;
+        mgr.bloom.threshold=1.06+day*.47+id.wetness*.32;
         const userBloom=mgr.bloomUser!=null?mgr.bloomUser:.8;
-        mgr.bloom.strength=userBloom*(.42-day*.16);
+        mgr.bloom.strength=userBloom*(.42-day*.16)*(1-.44*id.wetness);
       }
       mgr.rim.intensity=1.28-day*.64;
       mgr.rim.color.set(0xb7dcff);
